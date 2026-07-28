@@ -16,11 +16,24 @@ const MAX_CONTEXT_CHARS = 2000; // caps how much knowledge gets stuffed into one
 
 export async function listKnowledge(): Promise<KnowledgeEntry[]> {
   const db = await getDb();
-  const rows = await db.collection("wa_knowledge").find({}).sort({ createdAt: -1 }).limit(MAX_ENTRIES).toArray();
-  return rows.map((r) => ({ id: String(r._id), title: r.title as string, content: r.content as string, createdAt: r.createdAt as string }));
+  const rows = await db
+    .collection("wa_knowledge")
+    .find({})
+    .sort({ createdAt: -1 })
+    .limit(MAX_ENTRIES)
+    .toArray();
+  return rows.map((r) => ({
+    id: String(r._id),
+    title: r.title as string,
+    content: r.content as string,
+    createdAt: r.createdAt as string,
+  }));
 }
 
-export async function createKnowledge(title: string, content: string): Promise<string | KnowledgeEntry> {
+export async function createKnowledge(
+  title: string,
+  content: string,
+): Promise<string | KnowledgeEntry> {
   const t = title.trim().slice(0, 120);
   const c = content.trim().slice(0, 4000);
   if (!t || !c) return "Title and content are both required";
@@ -32,13 +45,19 @@ export async function createKnowledge(title: string, content: string): Promise<s
   return { id: String(r.insertedId), ...doc };
 }
 
-export async function updateKnowledge(id: string, title: string, content: string): Promise<string | null> {
+export async function updateKnowledge(
+  id: string,
+  title: string,
+  content: string,
+): Promise<string | null> {
   if (!ObjectId.isValid(id)) return "Invalid entry";
   const t = title.trim().slice(0, 120);
   const c = content.trim().slice(0, 4000);
   if (!t || !c) return "Title and content are both required";
   const db = await getDb();
-  await db.collection("wa_knowledge").updateOne({ _id: new ObjectId(id) }, { $set: { title: t, content: c } });
+  await db
+    .collection("wa_knowledge")
+    .updateOne({ _id: new ObjectId(id) }, { $set: { title: t, content: c } });
   return null;
 }
 
@@ -60,8 +79,12 @@ export async function retrieveKnowledgeContext(query: string, limit = 3): Promis
   const db = await getDb();
   let hits: { title: string; content: string }[] = [];
   try {
-    const rows = await db.collection("wa_knowledge")
-      .find({ $text: { $search: q } }, { projection: { title: 1, content: 1, score: { $meta: "textScore" } } })
+    const rows = await db
+      .collection("wa_knowledge")
+      .find(
+        { $text: { $search: q } },
+        { projection: { title: 1, content: 1, score: { $meta: "textScore" } } },
+      )
       .sort({ score: { $meta: "textScore" } })
       .limit(limit)
       .toArray();

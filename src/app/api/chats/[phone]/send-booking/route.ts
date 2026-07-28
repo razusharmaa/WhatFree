@@ -24,7 +24,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
 
   const cfg = await getBooking();
   if (!cfg.active) {
-    return NextResponse.json({ error: "Booking is switched off — turn it on in Admin → Booking." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Booking is switched off — turn it on in Admin → Booking." },
+      { status: 400 },
+    );
   }
   if (cfg.services.filter((s) => s.active && s.name.trim()).length === 0) {
     return NextResponse.json({ error: "Add a service in Admin → Booking first." }, { status: 400 });

@@ -14,7 +14,10 @@ export const dynamic = "force-dynamic";
  */
 export async function GET() {
   const off = new Response("/* widget disabled */", {
-    headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-store" },
+    headers: {
+      "Content-Type": "application/javascript; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
   });
   if (!(await isGrowthOn())) return off;
 

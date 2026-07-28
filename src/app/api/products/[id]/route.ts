@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { isAuthed, requireRole } from "@/server/auth/session";
-import { getProduct, updateProduct, deleteProduct, type ProductInput } from "@/server/commerce/products";
+import {
+  getProduct,
+  updateProduct,
+  deleteProduct,
+  type ProductInput,
+} from "@/server/commerce/products";
 import { getBaseUrl } from "@/server/config/base-url";
 import { commerceOffResponse } from "@/server/config/features";
 
@@ -18,7 +23,11 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 }
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  if (!(await requireRole("editor"))) return NextResponse.json({ error: "Only editors and admins can manage products" }, { status: 403 });
+  if (!(await requireRole("editor")))
+    return NextResponse.json(
+      { error: "Only editors and admins can manage products" },
+      { status: 403 },
+    );
   const off = await commerceOffResponse();
   if (off) return off;
   const { id } = await ctx.params;
@@ -29,7 +38,11 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 }
 
 export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
-  if (!(await requireRole("editor"))) return NextResponse.json({ error: "Only editors and admins can manage products" }, { status: 403 });
+  if (!(await requireRole("editor")))
+    return NextResponse.json(
+      { error: "Only editors and admins can manage products" },
+      { status: 403 },
+    );
   const off = await commerceOffResponse();
   if (off) return off;
   const { id } = await ctx.params;

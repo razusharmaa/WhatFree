@@ -291,7 +291,16 @@ as a service you must publish your changes. You can't take it closed-source.
 [Next.js 16](https://nextjs.org) · [React 19](https://react.dev) · TypeScript ·
 [Tailwind v4](https://tailwindcss.com) · [Base UI](https://base-ui.com) (shadcn) ·
 [MongoDB](https://www.mongodb.com) · [Zod](https://zod.dev) ·
-[TanStack Query](https://tanstack.com/query) · [React Hook Form](https://react-hook-form.com)
+[TanStack Query](https://tanstack.com/query) · [React Hook Form](https://react-hook-form.com) ·
+[Vitest](https://vitest.dev) · [Pino](https://getpino.io) · [Prettier](https://prettier.io)
+
+Every request body is validated with Zod, not cast. Unit tests run in under half a second
+with no database. A pre-commit hook and CI run typecheck, lint, tests and a production
+build on every change. `/api/health` is there for your uptime monitor.
+
+**No observability SaaS.** Logs are structured JSON on stdout with credentials redacted —
+your host already captures that. Nothing is sent anywhere, because the promise above only
+means something if it holds in the tooling too.
 
 Codebase guide: **[PROJECT-MAP.md](PROJECT-MAP.md)** · Architecture: [ARCHITECTURE.md](ARCHITECTURE.md) · Feature status: [FEATURE-PLAN.md](FEATURE-PLAN.md)
 

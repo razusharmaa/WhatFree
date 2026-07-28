@@ -18,7 +18,10 @@ export async function GET() {
 
 export async function POST(req: Request) {
   if (!(await requireRole("editor"))) {
-    return NextResponse.json({ error: "Only editors and admins can manage the widget" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Only editors and admins can manage the widget" },
+      { status: 403 },
+    );
   }
   const off = await growthOffResponse();
   if (off) return off;

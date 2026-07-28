@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "What personal data this WhatsApp messaging service holds, why, and your rights over it.",
+  description:
+    "What personal data this WhatsApp messaging service holds, why, and your rights over it.",
   alternates: { canonical: "/privacy" },
   robots: { index: true, follow: true },
 };

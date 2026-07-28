@@ -176,8 +176,39 @@ errors surface to the user unchanged. Provider: `src/components/providers.tsx`.
 
 ## Verifying a change
 
-There is no test runner. The established pattern is a **temporary route** exercising real
-logic against the real database:
+**One command before any PR:**
+
+```bash
+npm run verify        # typecheck → lint → unit tests → build
+```
+
+Individually: `npm run typecheck` · `npm run lint` · `npm test` (watch) ·
+`npm run test:run` · `npm run format` · `npm run analyze` (bundle treemap).
+
+A **pre-commit hook** (husky + lint-staged) formats and lints staged files and runs the
+unit tests. **CI** (`.github/workflows/ci.yml`) runs the same pipeline plus a production
+`npm audit` on every push and PR.
+
+### Unit tests — `tests/`
+
+Vitest, ~0.4s, **no database or credentials needed**. Covers pure logic only:
+
+| File | Covers |
+|---|---|
+| `tests/validation.test.ts` | Every request schema — the rules that replaced 46 `as` casts |
+| `tests/product-schema.test.ts` | The `NaN → null → 0` trap that once created free products |
+| `tests/docs.test.ts` | Docs integrity: no duplicate slugs, every admin screen documented, no operator-specific strings leaked |
+| `tests/env.test.ts` | Startup config errors, incl. the unreplaced `<password>` placeholder |
+
+`server-only` is stubbed via an alias in `vitest.config.ts` (the real module throws
+outside a React Server Component, which breaks a plain Node runner).
+
+**Add a test whenever you add a pure function.** Anything needing MongoDB uses the
+temporary-route pattern below instead — mocking the database would test the mock.
+
+### Anything that needs the database
+
+The established pattern is a **temporary route** exercising real logic against it:
 
 ```ts
 // src/app/api/zverify/route.ts  — DELETE WHEN DONE
@@ -202,16 +233,12 @@ Scope every seed to a distinctive prefix (e.g. phones starting `999001…`) and 
 `finally`. **Wipe every collection you touched** — a past cleanup missed
 `wa_chat_rollup` and left 2,000 phantom chats in the sidebar.
 
-Then always:
-
-```bash
-npx tsc --noEmit     # must be clean
-npx next build       # must succeed
-npx eslint src/...   # zero errors in files you touched
-```
-
-> Note: ~38 pre-existing `react-hooks/set-state-in-effect` errors exist in older client
-> components. Don't add new ones — migrating a component to TanStack Query removes them.
+> **Lint debt, on purpose.** ~50 React Compiler warnings
+> (`react-hooks/set-state-in-effect` and friends) remain in older client components that
+> fetch inside `useEffect`. They are **warnings, not errors** — see the comment in
+> `eslint.config.mjs` for why. Migrating a component to TanStack Query removes its
+> warnings entirely. When the count hits zero, promote the rules back to `error` and add
+> `--max-warnings=0` to the CI lint step. **Don't add new ones.**
 
 ---
 

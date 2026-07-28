@@ -1,0 +1,7 @@
+# Format and lint only what is being committed — fast, and it never reformats
+# files the author didn't touch.
+npx lint-staged
+
+# Unit tests are ~0.4s. Cheap enough to run on every commit, and they catch the
+# class of mistake that is expensive to find later.
+npx vitest run --silent

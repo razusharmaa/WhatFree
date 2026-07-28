@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { isAuthed, requireRole } from "@/server/auth/session";
 import { formsOffResponse } from "@/server/config/features";
-import { getBooking, saveBooking, listAppointments, setAppointmentStatus, type BookingConfig } from "@/server/booking/booking";
+import {
+  getBooking,
+  saveBooking,
+  listAppointments,
+  setAppointmentStatus,
+  type BookingConfig,
+} from "@/server/booking/booking";
 import { previewConversation, bookManually } from "@/server/booking/booking-engine";
 import { zodMessage } from "@/server/validation/http";
 import { BookManuallyBody, SetAppointmentStatusBody } from "@/server/validation/schemas";
@@ -22,12 +28,17 @@ export async function GET() {
 
 export async function POST(req: Request) {
   if (!(await requireRole("editor"))) {
-    return NextResponse.json({ error: "Only editors and admins can manage booking" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Only editors and admins can manage booking" },
+      { status: 403 },
+    );
   }
   const off = await formsOffResponse();
   if (off) return off;
   const body = (await req.json().catch(() => ({}))) as Partial<BookingConfig> & {
-    action?: string; appointmentId?: string; status?: string;
+    action?: string;
+    appointmentId?: string;
+    status?: string;
   };
 
   // Dry-run the customer conversation for the admin preview. Sends nothing —

@@ -10,7 +10,11 @@
 // instead would have meant sending raw tags to WhatsApp.
 
 const ESCAPES: Record<string, string> = {
-  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
 };
 
 /** Always runs FIRST — the description is admin-authored, but never trusted. */
@@ -48,7 +52,9 @@ export function waToHtml(raw: string): string {
 
   const flushList = () => {
     if (!list) return;
-    html.push(`<${list.type}>${list.items.map((i) => `<li>${inline(i)}</li>`).join("")}</${list.type}>`);
+    html.push(
+      `<${list.type}>${list.items.map((i) => `<li>${inline(i)}</li>`).join("")}</${list.type}>`,
+    );
     list = null;
   };
   const flushPara = () => {
@@ -62,11 +68,17 @@ export function waToHtml(raw: string): string {
     const numbered = line.match(NUMBERED);
     if (bullet) {
       flushPara();
-      if (list?.type !== "ul") { flushList(); list = { type: "ul", items: [] }; }
+      if (list?.type !== "ul") {
+        flushList();
+        list = { type: "ul", items: [] };
+      }
       list.items.push(bullet[1]);
     } else if (numbered) {
       flushPara();
-      if (list?.type !== "ol") { flushList(); list = { type: "ol", items: [] }; }
+      if (list?.type !== "ol") {
+        flushList();
+        list = { type: "ol", items: [] };
+      }
       list.items.push(numbered[1]);
     } else if (line.trim() === "") {
       flushList();

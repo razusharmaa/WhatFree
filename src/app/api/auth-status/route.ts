@@ -13,7 +13,9 @@ export async function POST(req: Request) {
   if (limited) return limited;
 
   const { username } = (await req.json().catch(() => ({}))) as { username?: string };
-  const un = String(username || "").trim().toLowerCase();
+  const un = String(username || "")
+    .trim()
+    .toLowerCase();
   const ip = clientIp(req);
 
   const [u, i] = await Promise.all([

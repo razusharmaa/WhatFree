@@ -52,7 +52,10 @@ export const ProductDraftSchema = z
       .string()
       .trim()
       .max(120)
-      .refine((s) => s === "" || /^[a-z0-9-]+$/.test(s), "Link can only use lowercase letters, numbers and dashes"),
+      .refine(
+        (s) => s === "" || /^[a-z0-9-]+$/.test(s),
+        "Link can only use lowercase letters, numbers and dashes",
+      ),
     seoTitle: z.string().trim().max(70, "Search title is limited to 70 characters"),
     seoDescription: z.string().trim().max(160, "Search description is limited to 160 characters"),
   })

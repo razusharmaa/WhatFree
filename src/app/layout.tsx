@@ -25,9 +25,17 @@ export const metadata: Metadata = {
   description: TAGLINE,
   applicationName: APP_NAME,
   keywords: [
-    "WhatsApp Business API", "WhatsApp Cloud API", "open source", "self-hosted",
-    "team inbox", "shared inbox", "WhatsApp CRM", "broadcast", "chatbot",
-    "WATI alternative", "customer support",
+    "WhatsApp Business API",
+    "WhatsApp Cloud API",
+    "open source",
+    "self-hosted",
+    "team inbox",
+    "shared inbox",
+    "WhatsApp CRM",
+    "broadcast",
+    "chatbot",
+    "WATI alternative",
+    "customer support",
   ],
   authors: [{ name: APP_NAME }],
   openGraph: {
@@ -59,11 +67,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={`${geistMono.variable} h-full antialiased`}
-    >
+    <html lang="en" suppressHydrationWarning className={`${geistMono.variable} h-full antialiased`}>
       <head>
         {/* No-flash theme: runs before paint, server-rendered so React 19 never
             warns about a script inside a component. See src/lib/theme.ts. */}

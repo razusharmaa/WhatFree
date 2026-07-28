@@ -9,12 +9,15 @@ import type { Role } from "@/server/auth/roles";
 // NextAuth (Auth.js) — username/password (Credentials) always on; Google turned
 // on from Admin settings (toggle + client id/secret stored in DB). One derived
 // secret means no AUTH_SECRET env is required (falls back to MONGODB_URI).
-const secret = crypto.createHash("sha256")
+const secret = crypto
+  .createHash("sha256")
   .update(process.env.AUTH_SECRET || process.env.MONGODB_URI || "insecure-dev-secret")
   .digest("hex");
 
 if (!process.env.AUTH_SECRET) {
-  console.warn("[auth] AUTH_SECRET is not set — the JWT signing secret is derived from MONGODB_URI. Set AUTH_SECRET to a dedicated random value in production.");
+  console.warn(
+    "[auth] AUTH_SECRET is not set — the JWT signing secret is derived from MONGODB_URI. Set AUTH_SECRET to a dedicated random value in production.",
+  );
 }
 
 export const { handlers, signIn, signOut, auth } = NextAuth(async () => {
@@ -32,12 +35,22 @@ export const { handlers, signIn, signOut, auth } = NextAuth(async () => {
         credentials: { username: {}, password: {} },
         authorize: async (c, req) => {
           const ip = req?.headers?.get?.("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-          const u = await authenticateCredentials(String(c?.username || ""), String(c?.password || ""), ip);
+          const u = await authenticateCredentials(
+            String(c?.username || ""),
+            String(c?.password || ""),
+            ip,
+          );
           return u ? { id: u.id, name: u.name, email: u.email || undefined, role: u.role } : null;
         },
       }),
       ...(googleOn
-        ? [Google({ clientId: cfg.googleClientId, clientSecret: cfg.googleClientSecret, allowDangerousEmailAccountLinking: true })]
+        ? [
+            Google({
+              clientId: cfg.googleClientId,
+              clientSecret: cfg.googleClientSecret,
+              allowDangerousEmailAccountLinking: true,
+            }),
+          ]
         : []),
     ],
     callbacks: {

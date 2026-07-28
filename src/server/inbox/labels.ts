@@ -14,7 +14,14 @@ import type { SessionUser } from "@/server/auth/session";
 // ---------------------------------------------------------------------------
 
 export const LABEL_COLORS = [
-  "#00a884", "#3b82f6", "#8b5cf6", "#ec4899", "#ef4444", "#f59e0b", "#10b981", "#64748b",
+  "#00a884",
+  "#3b82f6",
+  "#8b5cf6",
+  "#ec4899",
+  "#ef4444",
+  "#f59e0b",
+  "#10b981",
+  "#64748b",
 ] as const;
 
 export const PRIVATE_LABEL_LIMIT = 5;
@@ -35,13 +42,16 @@ function normColor(c: unknown): string {
 }
 
 function normName(n: unknown): string {
-  return String(n || "").trim().slice(0, 24);
+  return String(n || "")
+    .trim()
+    .slice(0, 24);
 }
 
 /** All labels this user can see: every public one + their own private ones. */
 export async function listLabels(user: SessionUser): Promise<Label[]> {
   const db = await getDb();
-  const rows = await db.collection("wa_labels")
+  const rows = await db
+    .collection("wa_labels")
     .find({ $or: [{ scope: "public" }, { scope: "private", owner: user.username }] })
     .sort({ scope: 1, name: 1 }) // public first, then A→Z
     .toArray();
@@ -62,20 +72,26 @@ export async function createLabel(
   const name = normName(input.name);
   if (!name) return "Label name is required";
   const scope = input.scope === "private" ? "private" : "public";
-  if (scope === "public" && !isEditor(user)) return "Only editors and admins can create shared labels";
+  if (scope === "public" && !isEditor(user))
+    return "Only editors and admins can create shared labels";
 
   const db = await getDb();
   if (scope === "private") {
-    const count = await db.collection("wa_labels").countDocuments({ scope: "private", owner: user.username });
-    if (count >= PRIVATE_LABEL_LIMIT) return `You can keep at most ${PRIVATE_LABEL_LIMIT} private labels`;
+    const count = await db
+      .collection("wa_labels")
+      .countDocuments({ scope: "private", owner: user.username });
+    if (count >= PRIVATE_LABEL_LIMIT)
+      return `You can keep at most ${PRIVATE_LABEL_LIMIT} private labels`;
   }
   // No duplicate names within the same visibility bucket.
-  const clash = await db.collection("wa_labels").findOne(
-    scope === "public"
-      ? { scope: "public", name }
-      : { scope: "private", owner: user.username, name },
-    { projection: { _id: 1 } },
-  );
+  const clash = await db
+    .collection("wa_labels")
+    .findOne(
+      scope === "public"
+        ? { scope: "public", name }
+        : { scope: "private", owner: user.username, name },
+      { projection: { _id: 1 } },
+    );
   if (clash) return "A label with that name already exists";
 
   const doc = {
@@ -147,14 +163,18 @@ export async function toggleChatLabel(
   if (!doc) return "Label not found";
   if (doc.scope === "private" && doc.owner !== user.username) return "That label is private";
 
-  const settings = await db.collection("wa_settings").findOne({ phone }, { projection: { labels: 1 } });
+  const settings = await db
+    .collection("wa_settings")
+    .findOne({ phone }, { projection: { labels: 1 } });
   const has = Array.isArray(settings?.labels) && (settings!.labels as string[]).includes(labelId);
-  await db.collection("wa_settings").updateOne(
-    { phone },
-    has
-      ? ({ $pull: { labels: labelId } } as never)
-      : ({ $set: { phone }, $addToSet: { labels: labelId } } as never),
-    { upsert: true },
-  );
+  await db
+    .collection("wa_settings")
+    .updateOne(
+      { phone },
+      has
+        ? ({ $pull: { labels: labelId } } as never)
+        : ({ $set: { phone }, $addToSet: { labels: labelId } } as never),
+      { upsert: true },
+    );
   return { on: !has };
 }

@@ -50,7 +50,8 @@ function docToForm(d: Record<string, unknown>): Form {
     name: (d.name as string) || "",
     trigger: (d.trigger as string) || "",
     matchMode: (["contains", "exact", "starts"] as const).includes(d.matchMode as never)
-      ? (d.matchMode as Form["matchMode"]) : "contains",
+      ? (d.matchMode as Form["matchMode"])
+      : "contains",
     intro: (d.intro as string) || "",
     completion: (d.completion as string) || "",
     fields: Array.isArray(d.fields) ? (d.fields as FormField[]) : [],
@@ -71,22 +72,35 @@ function normalizeFields(raw: unknown): FormField[] {
   const used = new Set<string>();
   for (const f of raw.slice(0, MAX_FIELDS)) {
     const rec = (f || {}) as Partial<FormField>;
-    const prompt = String(rec.prompt ?? "").trim().slice(0, 300);
+    const prompt = String(rec.prompt ?? "")
+      .trim()
+      .slice(0, 300);
     if (!prompt) continue;
     const type = FIELD_TYPES.includes(rec.type as FieldType) ? (rec.type as FieldType) : "text";
 
-    const options = type === "choice"
-      ? [...new Set(
-          (Array.isArray(rec.options) ? rec.options : [])
-            .map((o) => String(o ?? "").trim().slice(0, 24))
-            .filter(Boolean),
-        )].slice(0, MAX_OPTIONS)
-      : [];
+    const options =
+      type === "choice"
+        ? [
+            ...new Set(
+              (Array.isArray(rec.options) ? rec.options : [])
+                .map((o) =>
+                  String(o ?? "")
+                    .trim()
+                    .slice(0, 24),
+                )
+                .filter(Boolean),
+            ),
+          ].slice(0, MAX_OPTIONS)
+        : [];
     if (type === "choice" && options.length === 0) continue; // a choice with no choices is broken
 
     // Keep the caller's id when it's sane, else derive one — ids must be stable
     // because in-flight sessions reference them.
-    let id = String(rec.id ?? "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 30);
+    let id = String(rec.id ?? "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, "")
+      .slice(0, 30);
     if (!id) id = `q${out.length + 1}`;
     while (used.has(id)) id = `${id}_${out.length + 1}`;
     used.add(id);
@@ -97,35 +111,56 @@ function normalizeFields(raw: unknown): FormField[] {
       type,
       options,
       required: rec.required !== false,
-      saveAs: String(rec.saveAs ?? "").trim().slice(0, 30).replace(/[.$]/g, ""), // no Mongo path chars
+      saveAs: String(rec.saveAs ?? "")
+        .trim()
+        .slice(0, 30)
+        .replace(/[.$]/g, ""), // no Mongo path chars
     });
   }
   return out;
 }
 
 export type FormInput = {
-  name?: unknown; trigger?: unknown; matchMode?: unknown; intro?: unknown;
-  completion?: unknown; fields?: unknown; active?: unknown; notifyTeam?: unknown;
+  name?: unknown;
+  trigger?: unknown;
+  matchMode?: unknown;
+  intro?: unknown;
+  completion?: unknown;
+  fields?: unknown;
+  active?: unknown;
+  notifyTeam?: unknown;
 };
 
 function normalizeInput(input: FormInput, partial: boolean): string | Record<string, unknown> {
   const set: Record<string, unknown> = {};
   if (input.name !== undefined || !partial) {
-    const name = String(input.name || "").trim().slice(0, 60);
+    const name = String(input.name || "")
+      .trim()
+      .slice(0, 60);
     if (!name) return "Give the form a name";
     set.name = name;
   }
   if (input.trigger !== undefined || !partial) {
-    const trigger = String(input.trigger || "").trim().toLowerCase().slice(0, 40);
+    const trigger = String(input.trigger || "")
+      .trim()
+      .toLowerCase()
+      .slice(0, 40);
     if (!trigger) return "Add a trigger keyword so customers can start it";
     set.trigger = trigger;
   }
   if (input.matchMode !== undefined) {
     set.matchMode = (["contains", "exact", "starts"] as const).includes(input.matchMode as never)
-      ? input.matchMode : "contains";
+      ? input.matchMode
+      : "contains";
   }
-  if (input.intro !== undefined) set.intro = String(input.intro || "").trim().slice(0, 600);
-  if (input.completion !== undefined) set.completion = String(input.completion || "").trim().slice(0, 600);
+  if (input.intro !== undefined)
+    set.intro = String(input.intro || "")
+      .trim()
+      .slice(0, 600);
+  if (input.completion !== undefined)
+    set.completion = String(input.completion || "")
+      .trim()
+      .slice(0, 600);
   if (input.active !== undefined) set.active = input.active !== false;
   if (input.notifyTeam !== undefined) set.notifyTeam = input.notifyTeam !== false;
   if (input.fields !== undefined) {
@@ -142,7 +177,8 @@ function normalizeInput(input: FormInput, partial: boolean): string | Record<str
 
 export async function listForms(activeOnly = false): Promise<Form[]> {
   const db = await getDb();
-  const rows = await db.collection("wa_forms")
+  const rows = await db
+    .collection("wa_forms")
     .find(activeOnly ? { active: { $ne: false } } : {})
     .sort({ createdAt: -1 })
     .limit(MAX_FORMS)
@@ -168,8 +204,15 @@ export async function createForm(input: FormInput): Promise<string | Form> {
   }
   const now = new Date().toISOString();
   const doc = {
-    matchMode: "contains", intro: "", completion: "", active: true, notifyTeam: true,
-    submissions: 0, ...set, createdAt: now, updatedAt: now,
+    matchMode: "contains",
+    intro: "",
+    completion: "",
+    active: true,
+    notifyTeam: true,
+    submissions: 0,
+    ...set,
+    createdAt: now,
+    updatedAt: now,
   };
   const r = await db.collection("wa_forms").insertOne(doc);
   return docToForm({ _id: r.insertedId, ...doc });
@@ -181,10 +224,12 @@ export async function updateForm(id: string, input: FormInput): Promise<string |
   if (typeof set === "string") return set;
   if (Object.keys(set).length === 0) return "Nothing to update";
   const db = await getDb();
-  const r = await db.collection("wa_forms").updateOne(
-    { _id: new ObjectId(id) },
-    { $set: { ...set, updatedAt: new Date().toISOString() } },
-  );
+  const r = await db
+    .collection("wa_forms")
+    .updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { ...set, updatedAt: new Date().toISOString() } },
+    );
   return r.matchedCount === 0 ? "Form not found" : null;
 }
 
@@ -205,7 +250,12 @@ export function matchFormTrigger(text: string, forms: Form[]): Form | null {
   for (const f of forms) {
     if (!f.active || !f.trigger || f.fields.length === 0) continue;
     const k = f.trigger;
-    const hit = f.matchMode === "exact" ? t === k : f.matchMode === "starts" ? t.startsWith(k) : t.includes(k);
+    const hit =
+      f.matchMode === "exact"
+        ? t === k
+        : f.matchMode === "starts"
+          ? t.startsWith(k)
+          : t.includes(k);
     if (hit) return f;
   }
   return null;
@@ -224,7 +274,8 @@ export type Submission = {
 
 export async function listSubmissions(formId = "", limit = 100): Promise<Submission[]> {
   const db = await getDb();
-  const rows = await db.collection("wa_form_submissions")
+  const rows = await db
+    .collection("wa_form_submissions")
     .find(formId ? { formId } : {})
     .sort({ createdAt: -1 })
     .limit(Math.min(Math.max(limit, 1), 500))

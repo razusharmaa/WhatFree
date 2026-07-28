@@ -18,25 +18,41 @@ export async function POST(_req: Request, ctx: { params: Promise<{ phone: string
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const provider = await getAiProviderConfig();
-  if (!provider.copilotOn) return NextResponse.json({ error: "Copilot is disabled — enable it in Admin → AI provider" }, { status: 400 });
-  if (!provider.apiKey) return NextResponse.json({ error: "No AI API key configured (Admin → AI provider)" }, { status: 400 });
+  if (!provider.copilotOn)
+    return NextResponse.json(
+      { error: "Copilot is disabled — enable it in Admin → AI provider" },
+      { status: 400 },
+    );
+  if (!provider.apiKey)
+    return NextResponse.json(
+      { error: "No AI API key configured (Admin → AI provider)" },
+      { status: 400 },
+    );
 
   const { phone } = await ctx.params;
   const db = await getDb();
-  const docs = await db.collection("wachats")
+  const docs = await db
+    .collection("wachats")
     .find({ phone, type: { $ne: "note" } })
     .sort({ createdAt: -1 })
     .limit(HISTORY_LINES)
     .project({ direction: 1, by: 1, text: 1, type: 1 })
     .toArray();
-  if (docs.length === 0) return NextResponse.json({ error: "No conversation yet to suggest from" }, { status: 400 });
+  if (docs.length === 0)
+    return NextResponse.json({ error: "No conversation yet to suggest from" }, { status: 400 });
 
-  const transcript = docs.reverse()
-    .map((m) => `${m.direction === "in" ? "Customer" : m.by === "admin" ? "Agent" : "Bot"}: ${String(m.text || "").slice(0, 300)}`)
+  const transcript = docs
+    .reverse()
+    .map(
+      (m) =>
+        `${m.direction === "in" ? "Customer" : m.by === "admin" ? "Agent" : "Bot"}: ${String(m.text || "").slice(0, 300)}`,
+    )
     .join("\n");
 
   const lastCustomerMsg = [...docs].reverse().find((m) => m.direction === "in")?.text || "";
-  const context = provider.knowledgeBaseOn ? await retrieveKnowledgeContext(String(lastCustomerMsg)) : "";
+  const context = provider.knowledgeBaseOn
+    ? await retrieveKnowledgeContext(String(lastCustomerMsg))
+    : "";
   const appCfg = await getAppConfig();
   const rules = appCfg.aiAgentRules.trim();
 
@@ -47,6 +63,10 @@ export async function POST(_req: Request, ctx: { params: Promise<{ phone: string
     (context ? `\n\nRelevant knowledge (use only if it helps):\n${context}` : "");
 
   const r = await callDirectLlm(provider, system, transcript);
-  if (!r.ok) return NextResponse.json({ error: r.error || "Could not generate a suggestion" }, { status: 502 });
+  if (!r.ok)
+    return NextResponse.json(
+      { error: r.error || "Could not generate a suggestion" },
+      { status: 502 },
+    );
   return NextResponse.json({ suggestion: r.text });
 }

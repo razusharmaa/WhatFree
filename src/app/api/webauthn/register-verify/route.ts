@@ -2,7 +2,13 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { verifyRegistrationResponse } from "@simplewebauthn/server";
 import { isAuthed } from "@/server/auth/session";
-import { getWebauthn, CHALLENGE_COOKIE, ADMIN_USER, saveCred, b64 } from "@/server/webauthn/webauthn";
+import {
+  getWebauthn,
+  CHALLENGE_COOKIE,
+  ADMIN_USER,
+  saveCred,
+  b64,
+} from "@/server/webauthn/webauthn";
 
 export async function POST(req: Request) {
   if (!(await isAuthed())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });

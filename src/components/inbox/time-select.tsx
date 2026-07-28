@@ -3,7 +3,10 @@
 // Shared compact time controls (used by chat snooze and scheduled broadcasts):
 // hour/minute dropdowns styled like the rest of the app.
 import {
-  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { ChevronDown } from "lucide-react";
 
@@ -11,7 +14,11 @@ export const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, 
 export const MINUTES = ["00", "15", "30", "45"];
 
 /** One compact shadcn dropdown for a time part (hours or minutes). */
-export function TimePartSelect({ value, options, onChange }: {
+export function TimePartSelect({
+  value,
+  options,
+  onChange,
+}: {
   value: string;
   options: string[];
   onChange: (v: string) => void;

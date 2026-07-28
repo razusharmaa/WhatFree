@@ -29,14 +29,23 @@ export async function GET(req: Request) {
 
   const [chats, reads, metas] = await Promise.all([
     listChatRollups(200),
-    db.collection("wa_reads").find({}, { projection: { phone: 1, lastReadAt: 1 } }).toArray(),
-    db.collection("wa_settings").find({
-      $or: [
-        { customName: { $exists: true, $ne: "" } }, { muted: true },
-        { assignedTo: { $exists: true, $ne: "" } }, { status: { $in: ["pending", "resolved"] } },
-        { snoozeUntil: { $gt: "" } }, { "labels.0": { $exists: true } },
-      ],
-    }).toArray(),
+    db
+      .collection("wa_reads")
+      .find({}, { projection: { phone: 1, lastReadAt: 1 } })
+      .toArray(),
+    db
+      .collection("wa_settings")
+      .find({
+        $or: [
+          { customName: { $exists: true, $ne: "" } },
+          { muted: true },
+          { assignedTo: { $exists: true, $ne: "" } },
+          { status: { $in: ["pending", "resolved"] } },
+          { snoozeUntil: { $gt: "" } },
+          { "labels.0": { $exists: true } },
+        ],
+      })
+      .toArray(),
   ]);
 
   const readMap = new Map(reads.map((r) => [r.phone, r.lastReadAt as string]));

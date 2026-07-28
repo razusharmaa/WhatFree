@@ -51,13 +51,22 @@ export async function rebuildChat(phone: string): Promise<void> {
   const chats = db.collection("wachats");
 
   const [last, first, count, inbound] = await Promise.all([
-    chats.find({ phone, ...NOT_NOTE }, { projection: { text: 1, createdAt: 1, by: 1 } })
-      .sort({ createdAt: -1 }).limit(1).toArray(),
-    chats.find({ phone, ...NOT_NOTE }, { projection: { createdAt: 1 } })
-      .sort({ createdAt: 1 }).limit(1).toArray(),
+    chats
+      .find({ phone, ...NOT_NOTE }, { projection: { text: 1, createdAt: 1, by: 1 } })
+      .sort({ createdAt: -1 })
+      .limit(1)
+      .toArray(),
+    chats
+      .find({ phone, ...NOT_NOTE }, { projection: { createdAt: 1 } })
+      .sort({ createdAt: 1 })
+      .limit(1)
+      .toArray(),
     chats.countDocuments({ phone, ...NOT_NOTE }),
-    chats.find({ phone, direction: "in", ...NOT_NOTE }, { projection: { createdAt: 1, name: 1 } })
-      .sort({ createdAt: -1 }).limit(MAX_IN_TIMES).toArray(),
+    chats
+      .find({ phone, direction: "in", ...NOT_NOTE }, { projection: { createdAt: 1, name: 1 } })
+      .sort({ createdAt: -1 })
+      .limit(MAX_IN_TIMES)
+      .toArray(),
   ]);
 
   if (!last[0]) {
@@ -94,8 +103,11 @@ export async function refreshChatRollup(): Promise<{ touched: number; backfill: 
   const watermark = await getWatermark();
   // Freeze the upper bound BEFORE scanning, so a message arriving mid-refresh
   // is picked up next time instead of being skipped.
-  const newest = await chats.find({}, { projection: { createdAt: 1 } })
-    .sort({ createdAt: -1 }).limit(1).toArray();
+  const newest = await chats
+    .find({}, { projection: { createdAt: 1 } })
+    .sort({ createdAt: -1 })
+    .limit(1)
+    .toArray();
   const upTo = (newest[0]?.createdAt as string) || "";
   if (!upTo || upTo === watermark) return { touched: 0, backfill: false };
 
@@ -107,11 +119,13 @@ export async function refreshChatRollup(): Promise<{ touched: number; backfill: 
     return { touched: -1, backfill: true };
   }
 
-  const touched = await chats.aggregate([
-    { $match: { createdAt: { $gt: watermark, $lte: upTo }, ...NOT_NOTE } },
-    { $group: { _id: "$phone" } },
-    { $limit: MAX_PHONES_PER_REFRESH },
-  ]).toArray();
+  const touched = await chats
+    .aggregate([
+      { $match: { createdAt: { $gt: watermark, $lte: upTo }, ...NOT_NOTE } },
+      { $group: { _id: "$phone" } },
+      { $limit: MAX_PHONES_PER_REFRESH },
+    ])
+    .toArray();
 
   // Steady state touches a handful of chats; a small pool keeps a burst from
   // turning into a long serial chain without hammering the connection.
@@ -123,11 +137,13 @@ export async function refreshChatRollup(): Promise<{ touched: number; backfill: 
   // Only advance when the whole slice was drained — otherwise the leftovers
   // would be skipped forever.
   if (touched.length < MAX_PHONES_PER_REFRESH) {
-    await db.collection("wa_config").updateOne(
-      { _id: WATERMARK_ID as never },
-      { $set: { builtTo: upTo, updatedAt: new Date().toISOString() } },
-      { upsert: true },
-    );
+    await db
+      .collection("wa_config")
+      .updateOne(
+        { _id: WATERMARK_ID as never },
+        { $set: { builtTo: upTo, updatedAt: new Date().toISOString() } },
+        { upsert: true },
+      );
   }
   return { touched: touched.length, backfill: watermark === "" };
 }
@@ -139,37 +155,59 @@ export async function refreshChatRollup(): Promise<{ touched: number; backfill: 
  */
 async function backfillAll(upTo: string): Promise<void> {
   const db = await getDb();
-  await db.collection("wachats").aggregate([
-    { $match: NOT_NOTE },
-    { $sort: { createdAt: 1 } },
-    {
-      $group: {
-        _id: "$phone",
-        lastText: { $last: "$text" },
-        lastAt: { $last: "$createdAt" },
-        firstAt: { $first: "$createdAt" },
-        lastBy: { $last: "$by" },
-        count: { $sum: 1 },
-        names: { $push: "$name" },
-        inTimes: { $push: { $cond: [{ $eq: ["$direction", "in"] }, "$createdAt", null] } },
-      },
-    },
-    {
-      $project: {
-        lastText: 1, lastAt: 1, firstAt: 1, lastBy: 1, count: 1,
-        // last non-empty profile name (outbound rows store an empty name)
-        name: { $ifNull: [{ $last: { $filter: { input: "$names", cond: { $ne: ["$$this", ""] } } } }, ""] },
-        inTimes: { $slice: [{ $filter: { input: "$inTimes", cond: { $ne: ["$$this", null] } } }, -MAX_IN_TIMES] },
-      },
-    },
-    { $merge: { into: ROLLUP, whenMatched: "replace", whenNotMatched: "insert" } },
-  ], { allowDiskUse: true }).toArray();
+  await db
+    .collection("wachats")
+    .aggregate(
+      [
+        { $match: NOT_NOTE },
+        { $sort: { createdAt: 1 } },
+        {
+          $group: {
+            _id: "$phone",
+            lastText: { $last: "$text" },
+            lastAt: { $last: "$createdAt" },
+            firstAt: { $first: "$createdAt" },
+            lastBy: { $last: "$by" },
+            count: { $sum: 1 },
+            names: { $push: "$name" },
+            inTimes: { $push: { $cond: [{ $eq: ["$direction", "in"] }, "$createdAt", null] } },
+          },
+        },
+        {
+          $project: {
+            lastText: 1,
+            lastAt: 1,
+            firstAt: 1,
+            lastBy: 1,
+            count: 1,
+            // last non-empty profile name (outbound rows store an empty name)
+            name: {
+              $ifNull: [
+                { $last: { $filter: { input: "$names", cond: { $ne: ["$$this", ""] } } } },
+                "",
+              ],
+            },
+            inTimes: {
+              $slice: [
+                { $filter: { input: "$inTimes", cond: { $ne: ["$$this", null] } } },
+                -MAX_IN_TIMES,
+              ],
+            },
+          },
+        },
+        { $merge: { into: ROLLUP, whenMatched: "replace", whenNotMatched: "insert" } },
+      ],
+      { allowDiskUse: true },
+    )
+    .toArray();
 
-  await db.collection("wa_config").updateOne(
-    { _id: WATERMARK_ID as never },
-    { $set: { builtTo: upTo, updatedAt: new Date().toISOString() } },
-    { upsert: true },
-  );
+  await db
+    .collection("wa_config")
+    .updateOne(
+      { _id: WATERMARK_ID as never },
+      { $set: { builtTo: upTo, updatedAt: new Date().toISOString() } },
+      { upsert: true },
+    );
 }
 
 /** The sidebar's read: newest conversations first, straight off the rollup. */
@@ -180,14 +218,24 @@ export async function listChatRollups(limit = 200): Promise<ChatRollup[]> {
 }
 
 /** Activity map for the contacts list — same data, no second aggregation. */
-export async function rollupActivity(): Promise<Map<string, { lastAt: string; messages: number; name: string }>> {
+export async function rollupActivity(): Promise<
+  Map<string, { lastAt: string; messages: number; name: string }>
+> {
   const db = await getDb();
-  const rows = await db.collection(ROLLUP)
-    .find({}, { projection: { lastAt: 1, count: 1, name: 1 } }).toArray();
-  return new Map(rows.map((r) => [
-    String(r._id),
-    { lastAt: (r.lastAt as string) || "", messages: (r.count as number) || 0, name: (r.name as string) || "" },
-  ]));
+  const rows = await db
+    .collection(ROLLUP)
+    .find({}, { projection: { lastAt: 1, count: 1, name: 1 } })
+    .toArray();
+  return new Map(
+    rows.map((r) => [
+      String(r._id),
+      {
+        lastAt: (r.lastAt as string) || "",
+        messages: (r.count as number) || 0,
+        name: (r.name as string) || "",
+      },
+    ]),
+  );
 }
 
 /**
@@ -201,7 +249,8 @@ export async function rollupActivity(): Promise<Map<string, { lastAt: string; me
  */
 export async function phonesWithInbound(limit: number): Promise<string[]> {
   const db = await getDb();
-  const rows = await db.collection(ROLLUP)
+  const rows = await db
+    .collection(ROLLUP)
     .find({ "inTimes.0": { $exists: true } }, { projection: { _id: 1 } })
     .sort({ lastAt: -1 })
     .limit(limit)
@@ -213,7 +262,8 @@ export async function phonesWithInbound(limit: number): Promise<string[]> {
 export async function knownChatPhones(phones: string[]): Promise<Set<string>> {
   if (phones.length === 0) return new Set();
   const db = await getDb();
-  const rows = await db.collection(ROLLUP)
+  const rows = await db
+    .collection(ROLLUP)
     .find({ _id: { $in: phones as never[] } }, { projection: { _id: 1 } })
     .toArray();
   return new Set(rows.map((r) => String(r._id)));

@@ -31,7 +31,12 @@ export async function POST(req: Request) {
           ...(text?.trim() ? { caption: text.trim().slice(0, 1024) } : {}),
         },
       }
-    : { messaging_product: "whatsapp", to: phone, type: "text", text: { preview_url: true, body: text!.trim().slice(0, 4000) } };
+    : {
+        messaging_product: "whatsapp",
+        to: phone,
+        type: "text",
+        text: { preview_url: true, body: text!.trim().slice(0, 4000) },
+      };
 
   const { token, graphUrl } = await getWaCreds();
   const res = await fetch(graphUrl, {

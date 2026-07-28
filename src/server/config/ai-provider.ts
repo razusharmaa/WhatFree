@@ -47,7 +47,8 @@ const TIMEOUT_MS = 30_000;
 
 export async function getAiProviderConfig(): Promise<AiProviderConfig> {
   const cfg = await getAppConfig();
-  const provider: AiProvider = cfg.aiProvider === "anthropic" || cfg.aiProvider === "google" ? cfg.aiProvider : "openai";
+  const provider: AiProvider =
+    cfg.aiProvider === "anthropic" || cfg.aiProvider === "google" ? cfg.aiProvider : "openai";
   return {
     provider,
     apiKey: cfg.aiApiKey,
@@ -78,15 +79,25 @@ export { clampMemoryTurns };
 export type LlmResult = { ok: boolean; text: string; error: string };
 
 /** One system prompt + one user message in, one reply out — provider-agnostic. */
-export async function callDirectLlm(cfg: AiProviderConfig, system: string, user: string): Promise<LlmResult> {
-  if (!cfg.apiKey) return { ok: false, text: "", error: "No AI API key configured (Admin → AI provider)" };
+export async function callDirectLlm(
+  cfg: AiProviderConfig,
+  system: string,
+  user: string,
+): Promise<LlmResult> {
+  if (!cfg.apiKey)
+    return { ok: false, text: "", error: "No AI API key configured (Admin → AI provider)" };
   try {
     if (cfg.provider === "openai") return await callOpenAi(cfg, system, user);
     if (cfg.provider === "anthropic") return await callAnthropic(cfg, system, user);
     return await callGoogle(cfg, system, user);
   } catch (e) {
     const err = e as { name?: string; message?: string };
-    return { ok: false, text: "", error: err?.name === "TimeoutError" ? "AI request timed out" : (err?.message || "AI request failed") };
+    return {
+      ok: false,
+      text: "",
+      error:
+        err?.name === "TimeoutError" ? "AI request timed out" : err?.message || "AI request failed",
+    };
   }
 }
 
@@ -97,17 +108,25 @@ async function callOpenAi(cfg: AiProviderConfig, system: string, user: string): 
     body: JSON.stringify({
       model: cfg.model,
       max_tokens: MAX_OUTPUT_TOKENS,
-      messages: [{ role: "system", content: system }, { role: "user", content: user }],
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: user },
+      ],
     }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const d = await res.json().catch(() => ({}));
-  if (!res.ok) return { ok: false, text: "", error: d?.error?.message || `OpenAI error (${res.status})` };
+  if (!res.ok)
+    return { ok: false, text: "", error: d?.error?.message || `OpenAI error (${res.status})` };
   const text = String(d?.choices?.[0]?.message?.content || "").trim();
   return { ok: !!text, text, error: text ? "" : "OpenAI returned an empty reply" };
 }
 
-async function callAnthropic(cfg: AiProviderConfig, system: string, user: string): Promise<LlmResult> {
+async function callAnthropic(
+  cfg: AiProviderConfig,
+  system: string,
+  user: string,
+): Promise<LlmResult> {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -124,7 +143,8 @@ async function callAnthropic(cfg: AiProviderConfig, system: string, user: string
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const d = await res.json().catch(() => ({}));
-  if (!res.ok) return { ok: false, text: "", error: d?.error?.message || `Anthropic error (${res.status})` };
+  if (!res.ok)
+    return { ok: false, text: "", error: d?.error?.message || `Anthropic error (${res.status})` };
   const text = String(d?.content?.[0]?.text || "").trim();
   return { ok: !!text, text, error: text ? "" : "Anthropic returned an empty reply" };
 }
@@ -144,7 +164,8 @@ async function callGoogle(cfg: AiProviderConfig, system: string, user: string): 
     },
   );
   const d = await res.json().catch(() => ({}));
-  if (!res.ok) return { ok: false, text: "", error: d?.error?.message || `Google error (${res.status})` };
+  if (!res.ok)
+    return { ok: false, text: "", error: d?.error?.message || `Google error (${res.status})` };
   const text = String(d?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
   return { ok: !!text, text, error: text ? "" : "Google returned an empty reply" };
 }

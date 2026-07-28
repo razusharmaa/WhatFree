@@ -14,7 +14,12 @@ import { getDb } from "@/server/db/mongo";
 // ---------------------------------------------------------------------------
 
 export type BillingCategory = "marketing" | "utility" | "authentication" | "service";
-export const BILLING_CATEGORIES: BillingCategory[] = ["marketing", "utility", "authentication", "service"];
+export const BILLING_CATEGORIES: BillingCategory[] = [
+  "marketing",
+  "utility",
+  "authentication",
+  "service",
+];
 
 export type CategoryRates = Record<BillingCategory, number>;
 export type BillingSettings = { currency: string; rates: CategoryRates };
@@ -31,7 +36,9 @@ type StatusLike = {
 };
 
 const asCategory = (v: unknown): BillingCategory =>
-  BILLING_CATEGORIES.includes(String(v) as BillingCategory) ? (String(v) as BillingCategory) : "service";
+  BILLING_CATEGORIES.includes(String(v) as BillingCategory)
+    ? (String(v) as BillingCategory)
+    : "service";
 
 /**
  * Record (once) that a billable conversation opened. Called for every status
@@ -73,7 +80,9 @@ export async function getBillingSettings(): Promise<BillingSettings> {
   return { currency: String(d.currency || "USD").slice(0, 8), rates };
 }
 
-export async function saveBillingSettings(input: Partial<BillingSettings>): Promise<BillingSettings> {
+export async function saveBillingSettings(
+  input: Partial<BillingSettings>,
+): Promise<BillingSettings> {
   const current = await getBillingSettings();
   const rates = { ...current.rates };
   for (const c of BILLING_CATEGORIES) {
@@ -85,11 +94,13 @@ export async function saveBillingSettings(input: Partial<BillingSettings>): Prom
     rates,
   };
   const db = await getDb();
-  await db.collection("wa_config").updateOne(
-    { _id: "billing" as never },
-    { $set: { ...merged, updatedAt: new Date().toISOString() } },
-    { upsert: true },
-  );
+  await db
+    .collection("wa_config")
+    .updateOne(
+      { _id: "billing" as never },
+      { $set: { ...merged, updatedAt: new Date().toISOString() } },
+      { upsert: true },
+    );
   return merged;
 }
 
@@ -101,16 +112,21 @@ export type MonthCost = {
 };
 
 /** Billable conversations per month per category, plus estimated spend. */
-export async function conversationCosts(months = 6): Promise<{ settings: BillingSettings; months: MonthCost[] }> {
+export async function conversationCosts(
+  months = 6,
+): Promise<{ settings: BillingSettings; months: MonthCost[] }> {
   const db = await getDb();
   const settings = await getBillingSettings();
 
   const from = new Date();
   from.setUTCMonth(from.getUTCMonth() - (months - 1), 1);
-  const rows = await db.collection("wa_billing").aggregate([
-    { $match: { billable: { $ne: false }, month: { $gte: from.toISOString().slice(0, 7) } } },
-    { $group: { _id: { month: "$month", category: "$category" }, n: { $sum: 1 } } },
-  ]).toArray();
+  const rows = await db
+    .collection("wa_billing")
+    .aggregate([
+      { $match: { billable: { $ne: false }, month: { $gte: from.toISOString().slice(0, 7) } } },
+      { $group: { _id: { month: "$month", category: "$category" }, n: { $sum: 1 } } },
+    ])
+    .toArray();
 
   const byMonth = new Map<string, MonthCost>();
   for (const r of rows) {
@@ -128,9 +144,10 @@ export async function conversationCosts(months = 6): Promise<{ settings: Billing
   }
 
   for (const m of byMonth.values()) {
-    m.estimated = Math.round(
-      BILLING_CATEGORIES.reduce((sum, c) => sum + m.byCategory[c] * settings.rates[c], 0) * 100,
-    ) / 100;
+    m.estimated =
+      Math.round(
+        BILLING_CATEGORIES.reduce((sum, c) => sum + m.byCategory[c] * settings.rates[c], 0) * 100,
+      ) / 100;
   }
 
   return {

@@ -11,7 +11,9 @@ async function bookingReady(): Promise<boolean> {
   try {
     const b = await getBooking();
     return b.active && b.services.some((s) => s.active && s.name.trim());
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 // Non-secret branding for the client (login page + header), read at runtime so
@@ -29,17 +31,19 @@ export async function GET() {
     coreConfigured: !!(cfg.whatsappToken && cfg.whatsappPhoneId && cfg.cloudinaryCloudName),
     googleOn: cfg.googleAuthOn === "true" && !!cfg.googleClientId && !!cfg.googleClientSecret,
     // Service E feature flags — drive whether the composer shows the AI menu at all.
-    ...(authed ? {
-      aiCopilotOn: cfg.aiCopilotOn === "true" && !!cfg.aiApiKey,
-      aiTranslateOn: cfg.aiTranslateOn === "true" && !!cfg.aiApiKey,
-      // The operator's own second language for the composer's translate menu.
-      // Blank = only "Translate to English" is offered.
-      aiTranslateLanguage: cfg.aiTranslateLanguage || "",
-      // Module switch (Admin → Features): hides products/orders across the UI.
-      commerceOn: cfg.commerceOn !== "false",
-      // Only true when booking could actually work — the composer hides the
-      // "Send booking" action otherwise rather than offering a dead end.
-      bookingOn: cfg.formsOn !== "false" && (await bookingReady()),
-    } : {}),
+    ...(authed
+      ? {
+          aiCopilotOn: cfg.aiCopilotOn === "true" && !!cfg.aiApiKey,
+          aiTranslateOn: cfg.aiTranslateOn === "true" && !!cfg.aiApiKey,
+          // The operator's own second language for the composer's translate menu.
+          // Blank = only "Translate to English" is offered.
+          aiTranslateLanguage: cfg.aiTranslateLanguage || "",
+          // Module switch (Admin → Features): hides products/orders across the UI.
+          commerceOn: cfg.commerceOn !== "false",
+          // Only true when booking could actually work — the composer hides the
+          // "Send booking" action otherwise rather than offering a dead end.
+          bookingOn: cfg.formsOn !== "false" && (await bookingReady()),
+        }
+      : {}),
   });
 }

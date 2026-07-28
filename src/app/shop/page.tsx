@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Package } from "lucide-react";
 import {
-  listProducts, listCategories, displayPrice, productPath, formatPrice,
+  listProducts,
+  listCategories,
+  displayPrice,
+  productPath,
+  formatPrice,
 } from "@/server/commerce/products";
 import { getAppConfig } from "@/server/config/app-config";
 import { requireCommercePage } from "@/server/config/features";
@@ -46,7 +50,12 @@ export default async function ShopPage({ searchParams }: Props) {
           <div className="mx-auto flex max-w-5xl gap-2 overflow-x-auto">
             <CategoryChip href="/shop" label="All" active={!category} />
             {categories.map((c) => (
-              <CategoryChip key={c} href={`/shop?category=${encodeURIComponent(c)}`} label={c} active={category === c} />
+              <CategoryChip
+                key={c}
+                href={`/shop?category=${encodeURIComponent(c)}`}
+                label={c}
+                active={category === c}
+              />
             ))}
           </div>
         </nav>
@@ -71,7 +80,12 @@ export default async function ShopPage({ searchParams }: Props) {
                   <div className="relative aspect-square bg-black/5 dark:bg-white/5">
                     {p.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.imageUrl} alt={p.name} className="h-full w-full object-cover transition group-hover:scale-[1.03]" loading="lazy" />
+                      <img
+                        src={p.imageUrl}
+                        alt={p.name}
+                        className="h-full w-full object-cover transition group-hover:scale-[1.03]"
+                        loading="lazy"
+                      />
                     ) : (
                       <div className="flex h-full items-center justify-center text-muted-foreground/40">
                         <Package className="h-10 w-10" />
@@ -85,9 +99,13 @@ export default async function ShopPage({ searchParams }: Props) {
                   </div>
                   <div className="p-2.5">
                     <p className="truncate text-sm font-medium">{p.name}</p>
-                    <p className="text-sm font-semibold text-[#008069] dark:text-[#25d366]">{displayPrice(p)}</p>
+                    <p className="text-sm font-semibold text-[#008069] dark:text-[#25d366]">
+                      {displayPrice(p)}
+                    </p>
                     {discounted && (
-                      <p className="text-[11px] text-muted-foreground line-through">{formatPrice(p.compareAtPrice, p.currency)}</p>
+                      <p className="text-[11px] text-muted-foreground line-through">
+                        {formatPrice(p.compareAtPrice, p.currency)}
+                      </p>
                     )}
                   </div>
                 </Link>

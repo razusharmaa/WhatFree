@@ -14,24 +14,55 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { validateProductDraft, toNumber } from "@/lib/product-schema";
 import {
-  ArrowLeft, Loader2, Upload, X, Trash2, Plus, Star, ChevronLeft, ChevronRight,
-  Link2, Check, ExternalLink, ImageIcon, AlertTriangle, GripVertical,
+  ArrowLeft,
+  Loader2,
+  Upload,
+  X,
+  Trash2,
+  Plus,
+  Star,
+  ChevronLeft,
+  ChevronRight,
+  Link2,
+  Check,
+  ExternalLink,
+  ImageIcon,
+  AlertTriangle,
+  GripVertical,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuTrigger,
-  DropdownMenuRadioGroup, DropdownMenuRadioItem,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
 } from "@/components/ui/dropdown-menu";
 import { RichTextArea } from "@/components/commerce/rich-text-area";
-import { variantKeys, MAX_OPTIONS, MAX_OPTION_VALUES, slugify, type OptionDef } from "@/lib/variants";
 import {
-  fmtPrice, marginOf, WEIGHT_UNITS, type ProductRow, type WeightUnit,
+  variantKeys,
+  MAX_OPTIONS,
+  MAX_OPTION_VALUES,
+  slugify,
+  type OptionDef,
+} from "@/lib/variants";
+import {
+  fmtPrice,
+  marginOf,
+  WEIGHT_UNITS,
+  type ProductRow,
+  type WeightUnit,
 } from "@/components/commerce/product-types";
 
 const MAX_IMAGES = 8;
@@ -41,22 +72,55 @@ const blankVariant: VariantEdit = { price: "", sku: "", stockQty: "", inStock: t
 
 /** Everything the form holds, in the string shapes inputs actually want. */
 type Draft = {
-  name: string; description: string;
-  price: string; compareAt: string; cost: string; currency: string;
-  sku: string; barcode: string; stockQty: string; lowStockThreshold: string; allowBackorder: boolean;
-  weight: string; weightUnit: WeightUnit;
-  category: string; brand: string; tags: string[];
-  slug: string; seoTitle: string; seoDescription: string;
-  active: boolean; images: string[];
-  options: OptionDef[]; variantEdits: Record<string, VariantEdit>;
+  name: string;
+  description: string;
+  price: string;
+  compareAt: string;
+  cost: string;
+  currency: string;
+  sku: string;
+  barcode: string;
+  stockQty: string;
+  lowStockThreshold: string;
+  allowBackorder: boolean;
+  weight: string;
+  weightUnit: WeightUnit;
+  category: string;
+  brand: string;
+  tags: string[];
+  slug: string;
+  seoTitle: string;
+  seoDescription: string;
+  active: boolean;
+  images: string[];
+  options: OptionDef[];
+  variantEdits: Record<string, VariantEdit>;
 };
 
 const emptyDraft: Draft = {
-  name: "", description: "", price: "", compareAt: "", cost: "", currency: "Rs.",
-  sku: "", barcode: "", stockQty: "", lowStockThreshold: "5", allowBackorder: false,
-  weight: "", weightUnit: "kg", category: "", brand: "", tags: [],
-  slug: "", seoTitle: "", seoDescription: "", active: true, images: [],
-  options: [], variantEdits: {},
+  name: "",
+  description: "",
+  price: "",
+  compareAt: "",
+  cost: "",
+  currency: "Rs.",
+  sku: "",
+  barcode: "",
+  stockQty: "",
+  lowStockThreshold: "5",
+  allowBackorder: false,
+  weight: "",
+  weightUnit: "kg",
+  category: "",
+  brand: "",
+  tags: [],
+  slug: "",
+  seoTitle: "",
+  seoDescription: "",
+  active: true,
+  images: [],
+  options: [],
+  variantEdits: {},
 };
 
 function toDraft(p: ProductRow): Draft {
@@ -83,10 +147,17 @@ function toDraft(p: ProductRow): Draft {
     active: p.active,
     images: [p.imageUrl, ...(p.images || [])].filter(Boolean),
     options: (p.options || []).map((o) => ({ ...o, values: [...o.values] })),
-    variantEdits: Object.fromEntries((p.variants || []).map((v) => [
-      v.id,
-      { price: String(v.price), sku: v.sku || "", stockQty: v.stockQty >= 0 ? String(v.stockQty) : "", inStock: v.inStock },
-    ])),
+    variantEdits: Object.fromEntries(
+      (p.variants || []).map((v) => [
+        v.id,
+        {
+          price: String(v.price),
+          sku: v.sku || "",
+          stockQty: v.stockQty >= 0 ? String(v.stockQty) : "",
+          inStock: v.inStock,
+        },
+      ]),
+    ),
   };
 }
 
@@ -120,21 +191,38 @@ export function ProductEditor({ productId }: { productId?: string }) {
     let alive = true;
     fetch("/api/products")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (alive && d) { setCategories(d.categories || []); setBaseUrl(d.baseUrl || ""); } })
+      .then((d) => {
+        if (alive && d) {
+          setCategories(d.categories || []);
+          setBaseUrl(d.baseUrl || "");
+        }
+      })
       .catch(() => {});
     if (productId) {
       fetch(`/api/products/${productId}`)
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error("not found"))))
-        .then((d) => { if (!alive) return; setDraft(toDraft(d.product)); setBaseUrl(d.baseUrl || ""); setLoaded(true); })
-        .catch(() => { toast.error("Product not found"); router.push("/products"); });
+        .then((d) => {
+          if (!alive) return;
+          setDraft(toDraft(d.product));
+          setBaseUrl(d.baseUrl || "");
+          setLoaded(true);
+        })
+        .catch(() => {
+          toast.error("Product not found");
+          router.push("/products");
+        });
     }
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, [productId, router]);
 
   // Warn before losing unsaved edits.
   React.useEffect(() => {
     if (!dirty) return;
-    const onLeave = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    const onLeave = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
     window.addEventListener("beforeunload", onLeave);
     return () => window.removeEventListener("beforeunload", onLeave);
   }, [dirty]);
@@ -166,9 +254,10 @@ export function ProductEditor({ productId }: { productId?: string }) {
 
   const priceNum = parseFloat(draft.price) || 0;
   const marginInfo = marginOf(priceNum, parseFloat(draft.cost) || 0);
-  const discount = parseFloat(draft.compareAt) > priceNum && priceNum > 0
-    ? Math.round(((parseFloat(draft.compareAt) - priceNum) / parseFloat(draft.compareAt)) * 100)
-    : 0;
+  const discount =
+    parseFloat(draft.compareAt) > priceNum && priceNum > 0
+      ? Math.round(((parseFloat(draft.compareAt) - priceNum) / parseFloat(draft.compareAt)) * 100)
+      : 0;
   const effectiveSlug = draft.slug || slugify(draft.name) || "product";
   const publicUrl = `${baseUrl}/p/${effectiveSlug}`;
 
@@ -187,13 +276,18 @@ export function ProductEditor({ productId }: { productId?: string }) {
     setUploading(false);
     if (urls.length) {
       // The same photo dedupes server-side to one asset — drop repeats here too.
-      setDraft((d) => ({ ...d, images: [...new Set([...d.images, ...urls])].slice(0, MAX_IMAGES) }));
+      setDraft((d) => ({
+        ...d,
+        images: [...new Set([...d.images, ...urls])].slice(0, MAX_IMAGES),
+      }));
       setDirty(true);
     }
   };
   // Keep the paste listener pointing at the newest closure (refs must not be
   // written during render).
-  React.useEffect(() => { uploadFilesRef.current = uploadFiles; });
+  React.useEffect(() => {
+    uploadFilesRef.current = uploadFiles;
+  });
 
   const moveImage = (i: number, dir: -1 | 1) => {
     const j = i + dir;
@@ -278,11 +372,22 @@ export function ProductEditor({ productId }: { productId?: string }) {
     };
 
     const res = productId
-      ? await fetch(`/api/products/${productId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-      : await fetch("/api/products", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      ? await fetch(`/api/products/${productId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+      : await fetch("/api/products", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
     const data = await res.json().catch(() => ({}));
     setSaving(false);
-    if (!res.ok) { toast.error(data.error || "Could not save"); return; }
+    if (!res.ok) {
+      toast.error(data.error || "Could not save");
+      return;
+    }
     setDirty(false);
     toast.success(productId ? "Product saved" : "Product created");
     router.push("/products");
@@ -292,8 +397,11 @@ export function ProductEditor({ productId }: { productId?: string }) {
   const doDelete = async () => {
     if (!productId) return;
     const res = await fetch(`/api/products/${productId}`, { method: "DELETE" });
-    if (res.ok) { toast.success("Product deleted"); setDirty(false); router.push("/products"); }
-    else toast.error("Could not delete");
+    if (res.ok) {
+      toast.success("Product deleted");
+      setDirty(false);
+      router.push("/products");
+    } else toast.error("Could not delete");
   };
 
   if (!loaded) {
@@ -308,7 +416,11 @@ export function ProductEditor({ productId }: { productId?: string }) {
     <div className="min-h-dvh bg-[#f0f2f5] pb-24 md:pb-10 dark:bg-[#0b141a]">
       {/* top bar */}
       <header className="sticky top-0 z-20 flex items-center gap-2 bg-[#008069] px-3 py-3 text-white shadow-sm dark:bg-[#202c33] md:px-5">
-        <Link href="/products" className="shrink-0 rounded-full p-2 transition hover:bg-white/15" aria-label="Back to products">
+        <Link
+          href="/products"
+          className="shrink-0 rounded-full p-2 transition hover:bg-white/15"
+          aria-label="Back to products"
+        >
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div className="min-w-0 flex-1">
@@ -351,7 +463,9 @@ export function ProductEditor({ productId }: { productId?: string }) {
                 onChange={(v) => set("description", v)}
                 rows={6}
                 maxLength={2000}
-                placeholder={"100% combed cotton, *pre-shrunk*.\n\n- Ships in 2–3 days\n- Free returns for 7 days"}
+                placeholder={
+                  "100% combed cotton, *pre-shrunk*.\n\n- Ships in 2–3 days\n- Free returns for 7 days"
+                }
               />
             </Field>
           </Section>
@@ -366,14 +480,22 @@ export function ProductEditor({ productId }: { productId?: string }) {
               accept="image/*"
               multiple
               hidden
-              onChange={(e) => { if (e.target.files?.length) uploadFiles(e.target.files); e.target.value = ""; }}
+              onChange={(e) => {
+                if (e.target.files?.length) uploadFiles(e.target.files);
+                e.target.value = "";
+              }}
             />
 
             {/* One drop target for both jobs: files from the OS upload, a dragged
                 thumbnail reorders. */}
             <div
-              onDragOver={(e) => { e.preventDefault(); if (e.dataTransfer.types.includes("Files")) setDropping(true); }}
-              onDragLeave={(e) => { if (e.currentTarget === e.target) setDropping(false); }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (e.dataTransfer.types.includes("Files")) setDropping(true);
+              }}
+              onDragLeave={(e) => {
+                if (e.currentTarget === e.target) setDropping(false);
+              }}
               onDrop={(e) => {
                 if (e.dataTransfer.files?.length) {
                   e.preventDefault();
@@ -389,11 +511,17 @@ export function ProductEditor({ productId }: { productId?: string }) {
                   disabled={uploading}
                   className="flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-black/15 py-10 text-muted-foreground transition hover:border-[#00a884]/60 hover:text-foreground dark:border-white/15"
                 >
-                  {uploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <ImageIcon className="h-7 w-7" />}
+                  {uploading ? (
+                    <Loader2 className="h-7 w-7 animate-spin" />
+                  ) : (
+                    <ImageIcon className="h-7 w-7" />
+                  )}
                   <span className="text-sm font-medium">
                     {uploading ? "Uploading…" : dropping ? "Drop to upload" : "Add photos"}
                   </span>
-                  <span className="text-[11px]">Click, drag files in, or paste — PNG/JPG up to 5MB</span>
+                  <span className="text-[11px]">
+                    Click, drag files in, or paste — PNG/JPG up to 5MB
+                  </span>
                 </button>
               ) : (
                 <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -401,9 +529,14 @@ export function ProductEditor({ productId }: { productId?: string }) {
                     <div
                       key={url}
                       draggable
-                      onDragStart={(e) => { setDragIdx(i); e.dataTransfer.effectAllowed = "move"; }}
+                      onDragStart={(e) => {
+                        setDragIdx(i);
+                        e.dataTransfer.effectAllowed = "move";
+                      }}
                       onDragEnd={() => setDragIdx(null)}
-                      onDragOver={(e) => { if (dragIdx !== null) e.preventDefault(); }}
+                      onDragOver={(e) => {
+                        if (dragIdx !== null) e.preventDefault();
+                      }}
                       onDrop={(e) => {
                         if (dragIdx === null || e.dataTransfer.files?.length) return;
                         e.preventDefault();
@@ -416,7 +549,11 @@ export function ProductEditor({ productId }: { productId?: string }) {
                       } ${i === 0 ? "ring-2 ring-[#00a884]" : ""}`}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={url} alt="" className="pointer-events-none h-full w-full object-cover" />
+                      <img
+                        src={url}
+                        alt=""
+                        className="pointer-events-none h-full w-full object-cover"
+                      />
 
                       {i === 0 ? (
                         <span className="absolute left-1 top-1 inline-flex items-center gap-0.5 rounded-full bg-[#00a884] px-1.5 py-0.5 text-[9px] font-semibold text-white">
@@ -434,7 +571,12 @@ export function ProductEditor({ productId }: { productId?: string }) {
                       )}
 
                       <button
-                        onClick={() => set("images", draft.images.filter((_, j) => j !== i))}
+                        onClick={() =>
+                          set(
+                            "images",
+                            draft.images.filter((_, j) => j !== i),
+                          )
+                        }
                         aria-label="Remove photo"
                         className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white opacity-0 transition hover:bg-red-500 group-hover:opacity-100 focus-visible:opacity-100"
                       >
@@ -444,11 +586,21 @@ export function ProductEditor({ productId }: { productId?: string }) {
                       {/* Keyboard/touch fallback for reordering — dragging isn't
                           available to every input method. */}
                       <span className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-black/50 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
-                        <button onClick={() => moveImage(i, -1)} disabled={i === 0} aria-label="Move left" className="p-1 text-white disabled:opacity-30">
+                        <button
+                          onClick={() => moveImage(i, -1)}
+                          disabled={i === 0}
+                          aria-label="Move left"
+                          className="p-1 text-white disabled:opacity-30"
+                        >
                           <ChevronLeft className="h-3.5 w-3.5" />
                         </button>
                         <GripVertical className="h-3 w-3 text-white/70" />
-                        <button onClick={() => moveImage(i, 1)} disabled={i === draft.images.length - 1} aria-label="Move right" className="p-1 text-white disabled:opacity-30">
+                        <button
+                          onClick={() => moveImage(i, 1)}
+                          disabled={i === draft.images.length - 1}
+                          aria-label="Move right"
+                          className="p-1 text-white disabled:opacity-30"
+                        >
                           <ChevronRight className="h-3.5 w-3.5" />
                         </button>
                       </span>
@@ -460,8 +612,14 @@ export function ProductEditor({ productId }: { productId?: string }) {
                       disabled={uploading}
                       className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-black/15 text-muted-foreground transition hover:border-[#00a884]/60 dark:border-white/15"
                     >
-                      {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
-                      <span className="text-[10px]">{uploading ? "…" : dropping ? "Drop" : "Add"}</span>
+                      {uploading ? (
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                      ) : (
+                        <Upload className="h-5 w-5" />
+                      )}
+                      <span className="text-[10px]">
+                        {uploading ? "…" : dropping ? "Drop" : "Add"}
+                      </span>
                     </button>
                   )}
                 </div>
@@ -472,18 +630,39 @@ export function ProductEditor({ productId }: { productId?: string }) {
           <Section title="Pricing">
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Price">
-                <MoneyInput currency={draft.currency} value={draft.price} onChange={(v) => set("price", v)} placeholder="999" />
+                <MoneyInput
+                  currency={draft.currency}
+                  value={draft.price}
+                  onChange={(v) => set("price", v)}
+                  placeholder="999"
+                />
               </Field>
               <Field label="Compare at" hint={discount > 0 ? `${discount}% off` : "Original price"}>
-                <MoneyInput currency={draft.currency} value={draft.compareAt} onChange={(v) => set("compareAt", v)} placeholder="1299" />
+                <MoneyInput
+                  currency={draft.currency}
+                  value={draft.compareAt}
+                  onChange={(v) => set("compareAt", v)}
+                  placeholder="1299"
+                />
               </Field>
               <Field label="Cost per item" hint="Never shown to customers">
-                <MoneyInput currency={draft.currency} value={draft.cost} onChange={(v) => set("cost", v)} placeholder="600" />
+                <MoneyInput
+                  currency={draft.currency}
+                  value={draft.cost}
+                  onChange={(v) => set("cost", v)}
+                  placeholder="600"
+                />
               </Field>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Currency">
-                <Input value={draft.currency} onChange={(e) => set("currency", e.target.value)} maxLength={8} placeholder="Rs." className="h-10" />
+                <Input
+                  value={draft.currency}
+                  onChange={(e) => set("currency", e.target.value)}
+                  maxLength={8}
+                  placeholder="Rs."
+                  className="h-10"
+                />
               </Field>
               {marginInfo && (
                 <div className="sm:col-span-2 flex items-end">
@@ -500,22 +679,42 @@ export function ProductEditor({ productId }: { productId?: string }) {
 
           <Section title="Inventory">
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="SKU" hint="Your internal code"><Input value={draft.sku} onChange={(e) => set("sku", e.target.value)} maxLength={60} placeholder="TEE-001" className="h-10" /></Field>
-              <Field label="Barcode" hint="ISBN, UPC, GTIN…"><Input value={draft.barcode} onChange={(e) => set("barcode", e.target.value)} maxLength={60} placeholder="8901234567890" className="h-10" /></Field>
+              <Field label="SKU" hint="Your internal code">
+                <Input
+                  value={draft.sku}
+                  onChange={(e) => set("sku", e.target.value)}
+                  maxLength={60}
+                  placeholder="TEE-001"
+                  className="h-10"
+                />
+              </Field>
+              <Field label="Barcode" hint="ISBN, UPC, GTIN…">
+                <Input
+                  value={draft.barcode}
+                  onChange={(e) => set("barcode", e.target.value)}
+                  maxLength={60}
+                  placeholder="8901234567890"
+                  className="h-10"
+                />
+              </Field>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Quantity in stock" hint="Leave empty for unlimited">
                 <Input
                   value={draft.stockQty}
                   onChange={(e) => set("stockQty", e.target.value.replace(/[^\d]/g, ""))}
-                  inputMode="numeric" placeholder="∞" className="h-10"
+                  inputMode="numeric"
+                  placeholder="∞"
+                  className="h-10"
                 />
               </Field>
               <Field label="Low-stock alert at" hint="Shows “only a few left”">
                 <Input
                   value={draft.lowStockThreshold}
                   onChange={(e) => set("lowStockThreshold", e.target.value.replace(/[^\d]/g, ""))}
-                  inputMode="numeric" placeholder="5" className="h-10"
+                  inputMode="numeric"
+                  placeholder="5"
+                  className="h-10"
                 />
               </Field>
             </div>
@@ -533,37 +732,68 @@ export function ProductEditor({ productId }: { productId?: string }) {
             )}
           </Section>
 
-          <Section title="Options & variants" desc="Add Size, Colour or Material to sell several versions of this product.">
+          <Section
+            title="Options & variants"
+            desc="Add Size, Colour or Material to sell several versions of this product."
+          >
             <OptionsEditor options={draft.options} onChange={(next) => set("options", next)} />
             {keys.length > 0 && (
               <div className="mt-1">
                 <div className="mb-1.5 flex items-center justify-between">
-                  <p className="text-xs font-medium text-muted-foreground">{keys.length} variants</p>
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {keys.length} variants
+                  </p>
                   <p className="text-[11px] text-muted-foreground">blank = inherits the product</p>
                 </div>
                 <div className="overflow-hidden rounded-xl border dark:border-[#222d34]">
                   <div className="hidden bg-black/3 px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground sm:grid sm:grid-cols-[1fr_6rem_5rem_4rem] sm:gap-2 dark:bg-white/5">
-                    <span>Variant</span><span>Price</span><span>Stock</span><span className="text-right">Active</span>
+                    <span>Variant</span>
+                    <span>Price</span>
+                    <span>Stock</span>
+                    <span className="text-right">Active</span>
                   </div>
                   <div className="max-h-80 divide-y overflow-y-auto dark:divide-[#222d34]">
                     {keys.map((k) => {
                       const e = draft.variantEdits[k.id] || blankVariant;
                       const upd = (patch: Partial<VariantEdit>) =>
-                        set("variantEdits", { ...draft.variantEdits, [k.id]: { ...blankVariant, ...e, ...patch } });
+                        set("variantEdits", {
+                          ...draft.variantEdits,
+                          [k.id]: { ...blankVariant, ...e, ...patch },
+                        });
                       return (
-                        <div key={k.id} className="grid grid-cols-[1fr_auto] items-center gap-2 px-2.5 py-2 sm:grid-cols-[1fr_6rem_5rem_4rem]">
-                          <span className="min-w-0 truncate text-[13px] font-medium">{k.label}</span>
+                        <div
+                          key={k.id}
+                          className="grid grid-cols-[1fr_auto] items-center gap-2 px-2.5 py-2 sm:grid-cols-[1fr_6rem_5rem_4rem]"
+                        >
+                          <span className="min-w-0 truncate text-[13px] font-medium">
+                            {k.label}
+                          </span>
                           <Input
-                            value={e.price} onChange={(ev) => upd({ price: ev.target.value.replace(/[^\d.]/g, "") })}
-                            inputMode="decimal" placeholder={draft.price || "price"}
+                            value={e.price}
+                            onChange={(ev) =>
+                              upd({ price: ev.target.value.replace(/[^\d.]/g, "") })
+                            }
+                            inputMode="decimal"
+                            placeholder={draft.price || "price"}
                             className="col-start-1 h-8 text-xs sm:col-start-2"
                           />
                           <Input
-                            value={e.stockQty} onChange={(ev) => upd({ stockQty: ev.target.value.replace(/[^\d]/g, "") })}
-                            inputMode="numeric" placeholder="∞" title="Stock left" className="h-8 text-xs"
+                            value={e.stockQty}
+                            onChange={(ev) =>
+                              upd({ stockQty: ev.target.value.replace(/[^\d]/g, "") })
+                            }
+                            inputMode="numeric"
+                            placeholder="∞"
+                            title="Stock left"
+                            className="h-8 text-xs"
                           />
                           <span className="flex justify-end">
-                            <Switch checked={e.inStock} onCheckedChange={(v) => upd({ inStock: !!v })} size="sm" className="data-checked:bg-[#00a884]" />
+                            <Switch
+                              checked={e.inStock}
+                              onCheckedChange={(v) => upd({ inStock: !!v })}
+                              size="sm"
+                              className="data-checked:bg-[#00a884]"
+                            />
                           </span>
                         </div>
                       );
@@ -581,15 +811,24 @@ export function ProductEditor({ productId }: { productId?: string }) {
                   <Input
                     value={draft.weight}
                     onChange={(e) => set("weight", e.target.value.replace(/[^\d.]/g, ""))}
-                    inputMode="decimal" placeholder="0.5" className="h-10 min-w-0 flex-1"
+                    inputMode="decimal"
+                    placeholder="0.5"
+                    className="h-10 min-w-0 flex-1"
                   />
                   <DropdownMenu>
                     <DropdownMenuTrigger className="h-10 shrink-0 rounded-lg border px-3 text-sm font-medium transition hover:bg-muted dark:border-[#222d34] dark:bg-[#202c33]">
                       {draft.weightUnit}
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuRadioGroup value={draft.weightUnit} onValueChange={(v) => set("weightUnit", (v as WeightUnit) || "kg")}>
-                        {WEIGHT_UNITS.map((u) => <DropdownMenuRadioItem key={u} value={u}>{u}</DropdownMenuRadioItem>)}
+                      <DropdownMenuRadioGroup
+                        value={draft.weightUnit}
+                        onValueChange={(v) => set("weightUnit", (v as WeightUnit) || "kg")}
+                      >
+                        {WEIGHT_UNITS.map((u) => (
+                          <DropdownMenuRadioItem key={u} value={u}>
+                            {u}
+                          </DropdownMenuRadioItem>
+                        ))}
                       </DropdownMenuRadioGroup>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -604,7 +843,11 @@ export function ProductEditor({ productId }: { productId?: string }) {
           <Section title="Status">
             <ToggleRow
               label={draft.active ? "Active" : "Draft"}
-              hint={draft.active ? "Visible in chats and on its public link." : "Hidden everywhere — the public link 404s."}
+              hint={
+                draft.active
+                  ? "Visible in chats and on its public link."
+                  : "Hidden everywhere — the public link 404s."
+              }
               checked={draft.active}
               onChange={(v) => set("active", v)}
             />
@@ -612,11 +855,28 @@ export function ProductEditor({ productId }: { productId?: string }) {
 
           <Section title="Organisation">
             <Field label="Category">
-              <Input value={draft.category} onChange={(e) => set("category", e.target.value)} maxLength={40} placeholder="T-shirts" list="wa-categories" className="h-10" />
-              <datalist id="wa-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+              <Input
+                value={draft.category}
+                onChange={(e) => set("category", e.target.value)}
+                maxLength={40}
+                placeholder="T-shirts"
+                list="wa-categories"
+                className="h-10"
+              />
+              <datalist id="wa-categories">
+                {categories.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
             </Field>
             <Field label="Brand / vendor">
-              <Input value={draft.brand} onChange={(e) => set("brand", e.target.value)} maxLength={60} placeholder="Acme" className="h-10" />
+              <Input
+                value={draft.brand}
+                onChange={(e) => set("brand", e.target.value)}
+                maxLength={60}
+                placeholder="Acme"
+                className="h-10"
+              />
             </Field>
             <Field label="Tags" hint="Type and press Enter — helps you search the catalog.">
               <TagInput tags={draft.tags} onChange={(t) => set("tags", t)} />
@@ -634,30 +894,61 @@ export function ProductEditor({ productId }: { productId?: string }) {
             </Field>
             {baseUrl && (
               <div className="flex items-center gap-1.5 rounded-lg bg-black/3 px-2.5 py-2 dark:bg-white/5">
-                <span className="min-w-0 flex-1 truncate text-[11.5px] text-muted-foreground">{publicUrl}</span>
+                <span className="min-w-0 flex-1 truncate text-[11.5px] text-muted-foreground">
+                  {publicUrl}
+                </span>
                 <button
-                  onClick={async () => { await navigator.clipboard.writeText(publicUrl).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1600); }}
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(publicUrl).catch(() => {});
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1600);
+                  }}
                   aria-label="Copy link"
                   className="shrink-0 rounded p-1 text-muted-foreground transition hover:text-foreground"
                 >
-                  {copied ? <Check className="h-3.5 w-3.5 text-[#00a884]" /> : <Link2 className="h-3.5 w-3.5" />}
+                  {copied ? (
+                    <Check className="h-3.5 w-3.5 text-[#00a884]" />
+                  ) : (
+                    <Link2 className="h-3.5 w-3.5" />
+                  )}
                 </button>
                 {!isNew && (
-                  <a href={publicUrl} target="_blank" rel="noopener noreferrer" aria-label="Open link" className="shrink-0 rounded p-1 text-muted-foreground transition hover:text-foreground">
+                  <a
+                    href={publicUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Open link"
+                    className="shrink-0 rounded p-1 text-muted-foreground transition hover:text-foreground"
+                  >
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 )}
               </div>
             )}
-            <Field label="Search title" hint={`${draft.seoTitle.length}/70 — blank uses the product name.`}>
-              <Input value={draft.seoTitle} onChange={(e) => set("seoTitle", e.target.value)} maxLength={70} placeholder={draft.name || "Cotton T-shirt"} className="h-10" />
+            <Field
+              label="Search title"
+              hint={`${draft.seoTitle.length}/70 — blank uses the product name.`}
+            >
+              <Input
+                value={draft.seoTitle}
+                onChange={(e) => set("seoTitle", e.target.value)}
+                maxLength={70}
+                placeholder={draft.name || "Cotton T-shirt"}
+                className="h-10"
+              />
             </Field>
-            <Field label="Search description" hint={`${draft.seoDescription.length}/160 — the preview text in WhatsApp and Google.`}>
+            <Field
+              label="Search description"
+              hint={`${draft.seoDescription.length}/160 — the preview text in WhatsApp and Google.`}
+            >
               <Textarea
                 value={draft.seoDescription}
                 onChange={(e) => set("seoDescription", e.target.value)}
-                rows={3} maxLength={160}
-                placeholder={draft.description.slice(0, 120) || "Soft cotton tee, ships in 2–3 days."}
+                rows={3}
+                maxLength={160}
+                placeholder={
+                  draft.description.slice(0, 120) || "Soft cotton tee, ships in 2–3 days."
+                }
                 className="resize-none text-sm dark:border-[#222d34] dark:bg-[#202c33]"
               />
             </Field>
@@ -665,7 +956,11 @@ export function ProductEditor({ productId }: { productId?: string }) {
 
           {!isNew && (
             <Section title="Danger zone">
-              <Button variant="outline" onClick={() => setConfirmDelete(true)} className="w-full gap-1.5 border-red-500/30 text-red-500 hover:bg-red-500/10 hover:text-red-500">
+              <Button
+                variant="outline"
+                onClick={() => setConfirmDelete(true)}
+                className="w-full gap-1.5 border-red-500/30 text-red-500 hover:bg-red-500/10 hover:text-red-500"
+              >
                 <Trash2 className="h-4 w-4" /> Delete product
               </Button>
             </Section>
@@ -676,9 +971,18 @@ export function ProductEditor({ productId }: { productId?: string }) {
       {/* sticky mobile save bar */}
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-black/6 bg-white/95 p-3 backdrop-blur md:hidden dark:border-[#222d34] dark:bg-[#111b21]/95">
         <div className="flex items-center gap-2">
-          <Link href="/products" className="flex-1"><Button variant="outline" className="w-full">Cancel</Button></Link>
-          <Button onClick={save} disabled={saving || !valid || uploading} className="flex-1 gap-1.5 bg-[#00a884] hover:bg-[#008f72]">
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null} {isNew ? "Create" : "Save"}
+          <Link href="/products" className="flex-1">
+            <Button variant="outline" className="w-full">
+              Cancel
+            </Button>
+          </Link>
+          <Button
+            onClick={save}
+            disabled={saving || !valid || uploading}
+            className="flex-1 gap-1.5 bg-[#00a884] hover:bg-[#008f72]"
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{" "}
+            {isNew ? "Create" : "Save"}
           </Button>
         </div>
       </div>
@@ -692,8 +996,12 @@ export function ProductEditor({ productId }: { productId?: string }) {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmDelete(false)}>Cancel</Button>
-            <Button variant="destructive" onClick={doDelete} className="gap-1.5"><Trash2 className="h-4 w-4" /> Delete</Button>
+            <Button variant="outline" onClick={() => setConfirmDelete(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={doDelete} className="gap-1.5">
+              <Trash2 className="h-4 w-4" /> Delete
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -705,7 +1013,15 @@ export function ProductEditor({ productId }: { productId?: string }) {
 // Building blocks
 // ---------------------------------------------------------------------------
 
-function Section({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
+function Section({
+  title,
+  desc,
+  children,
+}: {
+  title: string;
+  desc?: string;
+  children: React.ReactNode;
+}) {
   return (
     <section className="rounded-2xl border border-black/6 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] md:p-5 dark:border-[#222d34] dark:bg-[#111b21] dark:shadow-none">
       <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
@@ -715,7 +1031,15 @@ function Section({ title, desc, children }: { title: string; desc?: string; chil
   );
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div>
       <label className="mb-1 block text-[12.5px] font-medium text-foreground/80">{label}</label>
@@ -726,8 +1050,16 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 /** Money field with the currency sitting inside the input, like every real store. */
-function MoneyInput({ currency, value, onChange, placeholder }: {
-  currency: string; value: string; onChange: (v: string) => void; placeholder?: string;
+function MoneyInput({
+  currency,
+  value,
+  onChange,
+  placeholder,
+}: {
+  currency: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
 }) {
   return (
     <div className="relative">
@@ -746,16 +1078,30 @@ function MoneyInput({ currency, value, onChange, placeholder }: {
   );
 }
 
-function ToggleRow({ label, hint, checked, onChange }: {
-  label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void;
+function ToggleRow({
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
 }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition hover:bg-black/2 dark:border-[#222d34] dark:hover:bg-white/3">
       <span className="min-w-0">
         <span className="block text-[13.5px] font-medium">{label}</span>
-        {hint && <span className="block text-[11.5px] leading-relaxed text-muted-foreground">{hint}</span>}
+        {hint && (
+          <span className="block text-[11.5px] leading-relaxed text-muted-foreground">{hint}</span>
+        )}
       </span>
-      <Switch checked={checked} onCheckedChange={(v) => onChange(!!v)} className="shrink-0 data-checked:bg-[#00a884]" />
+      <Switch
+        checked={checked}
+        onCheckedChange={(v) => onChange(!!v)}
+        className="shrink-0 data-checked:bg-[#00a884]"
+      />
     </label>
   );
 }
@@ -763,7 +1109,10 @@ function ToggleRow({ label, hint, checked, onChange }: {
 function TagInput({ tags, onChange }: { tags: string[]; onChange: (t: string[]) => void }) {
   const [draft, setDraft] = React.useState("");
   const commit = () => {
-    const incoming = draft.split(",").map((t) => t.trim()).filter(Boolean);
+    const incoming = draft
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean);
     if (!incoming.length) return;
     const merged = [...tags];
     for (const t of incoming) {
@@ -778,9 +1127,16 @@ function TagInput({ tags, onChange }: { tags: string[]; onChange: (t: string[]) 
       {tags.length > 0 && (
         <div className="mb-1.5 flex flex-wrap gap-1.5">
           {tags.map((t) => (
-            <span key={t} className="inline-flex items-center gap-1 rounded-full bg-black/5 py-1 pl-2.5 pr-1 text-[12px] font-medium dark:bg-white/10">
+            <span
+              key={t}
+              className="inline-flex items-center gap-1 rounded-full bg-black/5 py-1 pl-2.5 pr-1 text-[12px] font-medium dark:bg-white/10"
+            >
               {t}
-              <button onClick={() => onChange(tags.filter((x) => x !== t))} aria-label={`Remove ${t}`} className="rounded-full p-0.5 transition hover:bg-black/10 dark:hover:bg-white/15">
+              <button
+                onClick={() => onChange(tags.filter((x) => x !== t))}
+                aria-label={`Remove ${t}`}
+                className="rounded-full p-0.5 transition hover:bg-black/10 dark:hover:bg-white/15"
+              >
                 <X className="h-3 w-3" />
               </button>
             </span>
@@ -790,7 +1146,12 @@ function TagInput({ tags, onChange }: { tags: string[]; onChange: (t: string[]) 
       <Input
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commit();
+          }
+        }}
         onBlur={commit}
         placeholder="summer, cotton"
         className="h-10"
@@ -800,7 +1161,13 @@ function TagInput({ tags, onChange }: { tags: string[]; onChange: (t: string[]) 
 }
 
 /** Size / Colour / Material — each with its own value chips. */
-function OptionsEditor({ options, onChange }: { options: OptionDef[]; onChange: (o: OptionDef[]) => void }) {
+function OptionsEditor({
+  options,
+  onChange,
+}: {
+  options: OptionDef[];
+  onChange: (o: OptionDef[]) => void;
+}) {
   const [drafts, setDrafts] = React.useState<Record<number, string>>({});
 
   const setOption = (i: number, patch: Partial<OptionDef>) =>
@@ -809,7 +1176,10 @@ function OptionsEditor({ options, onChange }: { options: OptionDef[]; onChange: 
   const addValue = (i: number) => {
     const raw = (drafts[i] || "").trim();
     if (!raw) return;
-    const incoming = raw.split(",").map((v) => v.trim()).filter(Boolean);
+    const incoming = raw
+      .split(",")
+      .map((v) => v.trim())
+      .filter(Boolean);
     const merged = [...options[i].values];
     for (const v of incoming) {
       if (merged.length >= MAX_OPTION_VALUES) break;
@@ -852,9 +1222,16 @@ function OptionsEditor({ options, onChange }: { options: OptionDef[]; onChange: 
               {o.values.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {o.values.map((v) => (
-                    <span key={v} className="inline-flex items-center gap-1 rounded-full bg-[#00a884]/12 py-1 pl-2.5 pr-1 text-[12px] font-medium text-[#008069] dark:text-[#25d366]">
+                    <span
+                      key={v}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#00a884]/12 py-1 pl-2.5 pr-1 text-[12px] font-medium text-[#008069] dark:text-[#25d366]"
+                    >
                       {v}
-                      <button onClick={() => setOption(i, { values: o.values.filter((x) => x !== v) })} aria-label={`Remove ${v}`} className="rounded-full p-0.5 transition hover:bg-black/10 dark:hover:bg-white/15">
+                      <button
+                        onClick={() => setOption(i, { values: o.values.filter((x) => x !== v) })}
+                        aria-label={`Remove ${v}`}
+                        className="rounded-full p-0.5 transition hover:bg-black/10 dark:hover:bg-white/15"
+                      >
                         <X className="h-3 w-3" />
                       </button>
                     </span>
@@ -866,12 +1243,23 @@ function OptionsEditor({ options, onChange }: { options: OptionDef[]; onChange: 
                 <Input
                   value={drafts[i] || ""}
                   onChange={(e) => setDrafts((d) => ({ ...d, [i]: e.target.value }))}
-                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addValue(i); } }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addValue(i);
+                    }
+                  }}
                   onBlur={() => addValue(i)}
                   placeholder="S, M, L — type or paste, then Enter"
                   className="h-9 min-w-0 flex-1 text-sm"
                 />
-                <Button variant="outline" onClick={() => addValue(i)} className="h-9 shrink-0 px-3 text-xs">Add</Button>
+                <Button
+                  variant="outline"
+                  onClick={() => addValue(i)}
+                  className="h-9 shrink-0 px-3 text-xs"
+                >
+                  Add
+                </Button>
               </div>
             </div>
           ))}

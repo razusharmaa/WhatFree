@@ -18,7 +18,11 @@ export async function GET() {
 
   const res = NextResponse.json(options);
   res.cookies.set(CHALLENGE_COOKIE, options.challenge, {
-    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 300, path: "/",
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 300,
+    path: "/",
   });
   return res;
 }

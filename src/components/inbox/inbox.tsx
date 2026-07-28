@@ -5,32 +5,57 @@ import { useRouter } from "next/navigation";
 import { useThemeMode } from "@/lib/theme";
 import { toast } from "sonner";
 import { Ban, Settings2, ArrowRight } from "lucide-react";
-import {
-  loadChatsCache,
-  saveChatsCache,
-  loadMsgsCache,
-  saveMsgsCache,
-} from "@/lib/chat-cache";
+import { loadChatsCache, saveChatsCache, loadMsgsCache, saveMsgsCache } from "@/lib/chat-cache";
 import { ChatSidebar } from "@/components/inbox/chat-sidebar";
 import { ConversationHeader } from "@/components/inbox/conversation-header";
 import { MessageList } from "@/components/inbox/message-list";
 import { Composer } from "@/components/inbox/composer";
 import type {
-  Chat, Biz, AiCfg, Stats, MetaTpl, Campaign, Msg, Tpl, Hit, MsgAction,
-  ChatStatus, ChatFilter, Teammate, Viewer, Label,
+  Chat,
+  Biz,
+  AiCfg,
+  Stats,
+  MetaTpl,
+  Campaign,
+  Msg,
+  Tpl,
+  Hit,
+  MsgAction,
+  ChatStatus,
+  ChatFilter,
+  Teammate,
+  Viewer,
+  Label,
 } from "@/components/inbox/types";
-import { ManageLabelsDialog, ChatLabelsDialog, type LabelsInfo } from "@/components/inbox/dialogs/labels-dialog";
+import {
+  ManageLabelsDialog,
+  ChatLabelsDialog,
+  type LabelsInfo,
+} from "@/components/inbox/dialogs/labels-dialog";
 import { ScheduleDialog } from "@/components/inbox/dialogs/schedule-dialog";
 import { ProductPickerDialog } from "@/components/inbox/dialogs/product-picker-dialog";
 import type { ProductRow } from "@/components/commerce/product-types";
 import { ContactDrawer } from "@/components/contacts/contact-drawer";
-import { LogoutDialog, DeleteChatDialog, ConfirmDialog } from "@/components/inbox/dialogs/confirm-dialogs";
-import { MediaLinksDialog, EditNameDialog, NewChatDialog, ImagePreviewOverlay, ImageConfirmDialog } from "@/components/inbox/dialogs/misc-dialogs";
+import {
+  LogoutDialog,
+  DeleteChatDialog,
+  ConfirmDialog,
+} from "@/components/inbox/dialogs/confirm-dialogs";
+import {
+  MediaLinksDialog,
+  EditNameDialog,
+  NewChatDialog,
+  ImagePreviewOverlay,
+  ImageConfirmDialog,
+} from "@/components/inbox/dialogs/misc-dialogs";
 import { TemplatesDialog } from "@/components/inbox/dialogs/templates-dialog";
 import { BroadcastDialog } from "@/components/inbox/dialogs/broadcast-dialog";
 import { AiDialog } from "@/components/inbox/dialogs/ai-dialog";
 import { BusinessToolsDialog, StatsDialog } from "@/components/inbox/dialogs/settings-dialogs";
-import { MessageActionsDialog, ForwardDialog } from "@/components/inbox/dialogs/message-action-dialogs";
+import {
+  MessageActionsDialog,
+  ForwardDialog,
+} from "@/components/inbox/dialogs/message-action-dialogs";
 import { imgSrc } from "@/components/inbox/message-bubble";
 
 /**
@@ -57,7 +82,13 @@ export function Inbox() {
   const [needsSetup, setNeedsSetup] = React.useState(false);
   const [setupDismissed, setSetupDismissed] = React.useState(false);
   // generic confirm prompt for destructive actions (template delete, campaign cancel)
-  const [confirm, setConfirm] = React.useState<{ title: string; message: string; confirmLabel?: string; destructive?: boolean; onConfirm: () => void } | null>(null);
+  const [confirm, setConfirm] = React.useState<{
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    destructive?: boolean;
+    onConfirm: () => void;
+  } | null>(null);
   // current user + role (drives what the menu shows)
   const [me, setMe] = React.useState({ username: "", name: "", role: "agent" });
   const isEditor = me.role === "editor" || me.role === "admin";
@@ -145,7 +176,11 @@ export function Inbox() {
   const lastTypedRef = React.useRef(0); // for the presence "typing" flag
   // labels (#11): custom filter chips — shared (team) + private (per user)
   const [labelsList, setLabelsList] = React.useState<Label[]>([]);
-  const [labelsInfo, setLabelsInfo] = React.useState<LabelsInfo>({ colors: [], privateLimit: 5, canPublic: false });
+  const [labelsInfo, setLabelsInfo] = React.useState<LabelsInfo>({
+    colors: [],
+    privateLimit: 5,
+    canPublic: false,
+  });
   const [manageLabelsOpen, setManageLabelsOpen] = React.useState(false);
   const [chatLabelsOpen, setChatLabelsOpen] = React.useState(false);
   // Which label chips are hidden from the sidebar (display preference, per device).
@@ -172,9 +207,7 @@ export function Inbox() {
   const [tpls, setTpls] = React.useState<MetaTpl[] | null>(null);
   const [tplErr, setTplErr] = React.useState("");
   const [selTpl, setSelTpl] = React.useState<MetaTpl | null>(null);
-  const [varMode, setVarMode] = React.useState<"none" | "name" | "custom" | "attribute">(
-    "name",
-  );
+  const [varMode, setVarMode] = React.useState<"none" | "name" | "custom" | "attribute">("name");
   const [varText, setVarText] = React.useState("");
   const [recMode, setRecMode] = React.useState<"all" | "custom" | "label">("all");
   const [recText, setRecText] = React.useState("");
@@ -238,43 +271,37 @@ export function Inbox() {
 
   // Loads only the latest page; polling merges any new messages by id (so the
   // whole history is never re-fetched, and older messages you scrolled to stay).
-  const loadMessages = React.useCallback(
-    async (phone: string, fresh = false) => {
-      // skeleton only when there's nothing cached to show — cached chats refresh silently
-      if (fresh && !hadCacheRef.current) setMsgsLoading(true);
-      try {
-        // typing=1 tells presence "this agent typed in the last few seconds"
-        const typing = Date.now() - lastTypedRef.current < 5000 ? "1" : "0";
-        const res = await fetch(`/api/chats/${encodeURIComponent(phone)}?typing=${typing}`);
-        const data = await res.json();
-        if (activeRef.current !== phone) return;
-        setHasMore(!!data.hasMore);
-        setViewers(Array.isArray(data.viewers) ? data.viewers : []);
-        const incoming: Msg[] = data.messages || [];
-        // when refreshing over a cache, keep the cached id-set so messages that
-        // arrived while away still animate in (only new ids animate)
-        if (fresh && !hadCacheRef.current)
-          initialIdsRef.current = new Set(incoming.map((m) => m.id));
-        setMessages((prev) => {
-          if (fresh) return incoming;
-          // Refresh fields of messages we already show (delivery ticks change after
-          // send: sent -> delivered -> read), then append anything new.
-          const byId = new Map(incoming.map((m) => [m.id, m]));
-          const merged = prev.map((p) =>
-            byId.has(p.id) ? { ...p, ...byId.get(p.id)! } : p,
-          );
-          const have = new Set(prev.map((m) => m.id));
-          for (const m of incoming) if (!have.has(m.id)) merged.push(m);
-          return merged;
-        });
-      } catch {
-        /* transient */
-      } finally {
-        if (fresh) setMsgsLoading(false);
-      }
-    },
-    [],
-  );
+  const loadMessages = React.useCallback(async (phone: string, fresh = false) => {
+    // skeleton only when there's nothing cached to show — cached chats refresh silently
+    if (fresh && !hadCacheRef.current) setMsgsLoading(true);
+    try {
+      // typing=1 tells presence "this agent typed in the last few seconds"
+      const typing = Date.now() - lastTypedRef.current < 5000 ? "1" : "0";
+      const res = await fetch(`/api/chats/${encodeURIComponent(phone)}?typing=${typing}`);
+      const data = await res.json();
+      if (activeRef.current !== phone) return;
+      setHasMore(!!data.hasMore);
+      setViewers(Array.isArray(data.viewers) ? data.viewers : []);
+      const incoming: Msg[] = data.messages || [];
+      // when refreshing over a cache, keep the cached id-set so messages that
+      // arrived while away still animate in (only new ids animate)
+      if (fresh && !hadCacheRef.current) initialIdsRef.current = new Set(incoming.map((m) => m.id));
+      setMessages((prev) => {
+        if (fresh) return incoming;
+        // Refresh fields of messages we already show (delivery ticks change after
+        // send: sent -> delivered -> read), then append anything new.
+        const byId = new Map(incoming.map((m) => [m.id, m]));
+        const merged = prev.map((p) => (byId.has(p.id) ? { ...p, ...byId.get(p.id)! } : p));
+        const have = new Set(prev.map((m) => m.id));
+        for (const m of incoming) if (!have.has(m.id)) merged.push(m);
+        return merged;
+      });
+    } catch {
+      /* transient */
+    } finally {
+      if (fresh) setMsgsLoading(false);
+    }
+  }, []);
 
   // Paint cached messages BEFORE the first frame (stale-while-revalidate, like
   // real WhatsApp): cached chats open instantly, the network refresh is silent.
@@ -334,7 +361,10 @@ export function Inbox() {
     // Paint the cached sidebar immediately after mount (client-only — avoids the
     // server/client hydration mismatch that reading localStorage during render caused).
     const cached = loadChatsCache<Chat>();
-    if (cached && cached.length) { setChats(cached); setChatsLoaded(true); }
+    if (cached && cached.length) {
+      setChats(cached);
+      setChatsLoaded(true);
+    }
     // Deep link from /contacts: /?chat=<phone> opens that conversation directly.
     const deepLink = new URLSearchParams(window.location.search).get("chat");
     if (deepLink) {
@@ -344,18 +374,34 @@ export function Inbox() {
     loadChats();
     loadTemplates();
     // teammate pool for the assignment dropdown (any role can assign)
-    fetch("/api/users/assignable").then((r) => r.ok ? r.json() : null).then((d) => { if (d?.users) setTeammates(d.users); }).catch(() => {});
+    fetch("/api/users/assignable")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.users) setTeammates(d.users);
+      })
+      .catch(() => {});
     loadLabels();
-    fetch("/api/app-info").then((r) => r.json()).then((d) => {
-      if (d.appName) { setBrand({ appName: d.appName, businessNumber: d.businessNumber || "" }); document.title = d.appName; }
-      setNeedsSetup(d?.coreConfigured === false);
-      setCopilotEnabled(!!d.aiCopilotOn);
-      setCommerceOn(!!d.commerceOn);
-      setBookingOn(!!d.bookingOn);
-      setTranslateEnabled(!!d.aiTranslateOn);
-      setTranslateLanguage(d.aiTranslateLanguage || "");
-    }).catch(() => {});
-    fetch("/api/me").then((r) => r.ok ? r.json() : null).then((d) => { if (d?.role) setMe({ username: d.username, name: d.name || "", role: d.role }); }).catch(() => {});
+    fetch("/api/app-info")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.appName) {
+          setBrand({ appName: d.appName, businessNumber: d.businessNumber || "" });
+          document.title = d.appName;
+        }
+        setNeedsSetup(d?.coreConfigured === false);
+        setCopilotEnabled(!!d.aiCopilotOn);
+        setCommerceOn(!!d.commerceOn);
+        setBookingOn(!!d.bookingOn);
+        setTranslateEnabled(!!d.aiTranslateOn);
+        setTranslateLanguage(d.aiTranslateLanguage || "");
+      })
+      .catch(() => {});
+    fetch("/api/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.role) setMe({ username: d.username, name: d.name || "", role: d.role });
+      })
+      .catch(() => {});
     // "on" = this device has an active push subscription (not just permission)
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker
@@ -419,7 +465,9 @@ export function Inbox() {
 
   // (Auto-scroll lives inside MessageList now: it opens pinned to the last
   // message with no sweep, and stays pinned while images/audio load.)
-  React.useEffect(() => { messagesRef.current = messages; }, [messages]);
+  React.useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   // ---- In-chat search navigation (WhatsApp-style) ---------------------------
   // Scroll a loaded message into view (centered) and flash-highlight it.
@@ -436,64 +484,78 @@ export function Inbox() {
   // Jump to any message in the open chat. Messages outside the loaded window
   // pull older pages (capped) until the target is present, then scroll to it.
   // Used by in-chat search AND the Media & links dialog.
-  const jumpToMessage = React.useCallback(async (id: string, createdAt: string) => {
-    if (!active || jumpBusyRef.current) return;
-    if (scrollFlash(id)) return;
+  const jumpToMessage = React.useCallback(
+    async (id: string, createdAt: string) => {
+      if (!active || jumpBusyRef.current) return;
+      if (scrollFlash(id)) return;
 
-    jumpBusyRef.current = true;
-    setJumpLoading(true);
-    try {
-      let oldest = messagesRef.current[0]?.createdAt;
-      for (let page = 0; page < 20 && oldest && oldest > createdAt; page++) {
-        const res = await fetch(`/api/chats/${encodeURIComponent(active)}?before=${encodeURIComponent(oldest)}`);
-        const data = await res.json();
-        if (activeRef.current !== active) return;
-        const older: Msg[] = data.messages || [];
-        if (older.length === 0) break;
-        older.forEach((m) => initialIdsRef.current.add(m.id)); // no entry animation for history
-        setMessages((prev) => {
-          const have = new Set(prev.map((m) => m.id));
-          return [...older.filter((m) => !have.has(m.id)), ...prev];
-        });
-        setHasMore(!!data.hasMore);
-        oldest = older[0]?.createdAt;
-        if (!data.hasMore) break;
+      jumpBusyRef.current = true;
+      setJumpLoading(true);
+      try {
+        let oldest = messagesRef.current[0]?.createdAt;
+        for (let page = 0; page < 20 && oldest && oldest > createdAt; page++) {
+          const res = await fetch(
+            `/api/chats/${encodeURIComponent(active)}?before=${encodeURIComponent(oldest)}`,
+          );
+          const data = await res.json();
+          if (activeRef.current !== active) return;
+          const older: Msg[] = data.messages || [];
+          if (older.length === 0) break;
+          older.forEach((m) => initialIdsRef.current.add(m.id)); // no entry animation for history
+          setMessages((prev) => {
+            const have = new Set(prev.map((m) => m.id));
+            return [...older.filter((m) => !have.has(m.id)), ...prev];
+          });
+          setHasMore(!!data.hasMore);
+          oldest = older[0]?.createdAt;
+          if (!data.hasMore) break;
+        }
+      } catch {
+        /* transient */
+      } finally {
+        jumpBusyRef.current = false;
+        setJumpLoading(false);
       }
-    } catch { /* transient */ } finally {
-      jumpBusyRef.current = false;
-      setJumpLoading(false);
-    }
-    // let the prepended history paint, then land on the target
-    requestAnimationFrame(() => requestAnimationFrame(() => scrollFlash(id)));
-  }, [active, scrollFlash]);
+      // let the prepended history paint, then land on the target
+      requestAnimationFrame(() => requestAnimationFrame(() => scrollFlash(id)));
+    },
+    [active, scrollFlash],
+  );
 
   // Navigate to the idx-th match; matches beyond the loaded 50 pull further
   // hit pages from the server first (production-safe for huge histories).
-  const jumpToHit = React.useCallback(async (idx: number) => {
-    let hits = chatHits;
-    if (idx >= hits.length && hits.length < chatHitsTotal && active) {
-      setJumpLoading(true);
-      try {
-        while (idx >= hits.length && hits.length < chatHitsTotal) {
-          const page = Math.floor(hits.length / 50);
-          const d = await (
-            await fetch(`/api/search?q=${encodeURIComponent(chatSearchQ.trim())}&phone=${encodeURIComponent(active)}&page=${page}`)
-          ).json();
-          const fresh: Hit[] = d.hits || [];
-          if (fresh.length === 0) break;
-          const have = new Set(hits.map((h) => h.id));
-          hits = [...hits, ...fresh.filter((h) => !have.has(h.id))];
+  const jumpToHit = React.useCallback(
+    async (idx: number) => {
+      let hits = chatHits;
+      if (idx >= hits.length && hits.length < chatHitsTotal && active) {
+        setJumpLoading(true);
+        try {
+          while (idx >= hits.length && hits.length < chatHitsTotal) {
+            const page = Math.floor(hits.length / 50);
+            const d = await (
+              await fetch(
+                `/api/search?q=${encodeURIComponent(chatSearchQ.trim())}&phone=${encodeURIComponent(active)}&page=${page}`,
+              )
+            ).json();
+            const fresh: Hit[] = d.hits || [];
+            if (fresh.length === 0) break;
+            const have = new Set(hits.map((h) => h.id));
+            hits = [...hits, ...fresh.filter((h) => !have.has(h.id))];
+          }
+          setChatHits(hits);
+        } catch {
+          /* transient */
+        } finally {
+          setJumpLoading(false);
         }
-        setChatHits(hits);
-      } catch { /* transient */ } finally {
-        setJumpLoading(false);
       }
-    }
-    const hit = hits[idx];
-    if (!hit) return;
-    setChatSearchIdx(idx);
-    jumpToMessage(hit.id, hit.createdAt);
-  }, [chatHits, chatHitsTotal, chatSearchQ, active, jumpToMessage]);
+      const hit = hits[idx];
+      if (!hit) return;
+      setChatSearchIdx(idx);
+      jumpToMessage(hit.id, hit.createdAt);
+    },
+    [chatHits, chatHitsTotal, chatSearchQ, active, jumpToMessage],
+  );
 
   // Fresh results: start at the newest match, like WhatsApp.
   React.useEffect(() => {
@@ -545,9 +607,7 @@ export function Inbox() {
     setSearching(true);
     const t = setTimeout(async () => {
       try {
-        const d = await (
-          await fetch(`/api/search?q=${encodeURIComponent(search.trim())}`)
-        ).json();
+        const d = await (await fetch(`/api/search?q=${encodeURIComponent(search.trim())}`)).json();
         setHits(d.hits || []);
       } catch {
         /* ignore */
@@ -581,8 +641,7 @@ export function Inbox() {
         return toast.error("Push not supported in this browser");
       }
       const p = await Notification.requestPermission();
-      if (p !== "granted")
-        return toast.error("Notifications blocked in browser settings");
+      if (p !== "granted") return toast.error("Notifications blocked in browser settings");
       const reg = await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
       const { key } = await (await fetch("/api/push/subscribe")).json();
@@ -593,9 +652,7 @@ export function Inbox() {
         const raw = atob((key + pad).replace(/-/g, "+").replace(/_/g, "/"));
         sub = await reg.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: Uint8Array.from(
-            [...raw].map((c) => c.charCodeAt(0)),
-          ),
+          applicationServerKey: Uint8Array.from([...raw].map((c) => c.charCodeAt(0))),
         });
       }
       const res = await fetch("/api/push/subscribe", {
@@ -727,9 +784,7 @@ export function Inbox() {
       .join("\n");
     try {
       await navigator.clipboard.writeText(text);
-      toast.success(
-        msgs.length > 1 ? `${msgs.length} messages copied` : "Copied",
-      );
+      toast.success(msgs.length > 1 ? `${msgs.length} messages copied` : "Copied");
     } catch {
       toast.error("Copy failed");
     }
@@ -751,7 +806,8 @@ export function Inbox() {
           im.crossOrigin = "anonymous";
           im.onload = () => {
             const c = document.createElement("canvas");
-            c.width = im.naturalWidth; c.height = im.naturalHeight;
+            c.width = im.naturalWidth;
+            c.height = im.naturalHeight;
             c.getContext("2d")!.drawImage(im, 0, 0);
             c.toBlob((b) => (b ? resolve(b) : reject(new Error("convert failed"))), "image/png");
           };
@@ -773,8 +829,12 @@ export function Inbox() {
     if (!url) return;
     const dl = url.includes("/upload/") ? url.replace("/upload/", "/upload/fl_attachment/") : url;
     const a = document.createElement("a");
-    a.href = dl; a.target = "_blank"; a.rel = "noopener";
-    document.body.appendChild(a); a.click(); a.remove();
+    a.href = dl;
+    a.target = "_blank";
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   };
 
   // Optimistic: bubbles fade out immediately; the server call runs behind it.
@@ -797,9 +857,7 @@ export function Inbox() {
       { method: "DELETE" },
     );
     if (res.ok)
-      toast.success(
-        msgs.length > 1 ? `${msgs.length} messages deleted` : "Message deleted",
-      );
+      toast.success(msgs.length > 1 ? `${msgs.length} messages deleted` : "Message deleted");
     else {
       toast.error("Delete failed");
       loadMessages(active, true);
@@ -823,17 +881,14 @@ export function Inbox() {
         body: JSON.stringify(body),
       });
       if (!res.ok) {
-        failed =
-          (await res.json().catch(() => ({})))?.error || "Forward failed";
+        failed = (await res.json().catch(() => ({})))?.error || "Forward failed";
         break;
       }
     }
     setFwdSending(false);
     if (!failed) {
       toast.success(
-        forwardMsgs.length > 1
-          ? `${forwardMsgs.length} messages forwarded ✓`
-          : "Forwarded ✓",
+        forwardMsgs.length > 1 ? `${forwardMsgs.length} messages forwarded ✓` : "Forwarded ✓",
       );
       setForwardMsgs([]);
       setFwdPhone("");
@@ -854,11 +909,7 @@ export function Inbox() {
     });
     if (res.ok) {
       setMuted(next);
-      toast.success(
-        next
-          ? "🔕 Notifications muted for this chat"
-          : "🔔 Notifications unmuted",
-      );
+      toast.success(next ? "🔕 Notifications muted for this chat" : "🔔 Notifications unmuted");
       loadChats();
     } else toast.error("Could not update");
   };
@@ -884,20 +935,22 @@ export function Inbox() {
       toast.success(okMsg);
       loadChats();
     } else {
-      setConvAssigned(prev.assignedTo); setConvStatus(prev.status); setConvSnooze(prev.snoozeUntil);
+      setConvAssigned(prev.assignedTo);
+      setConvStatus(prev.status);
+      setConvSnooze(prev.snoozeUntil);
       const d = await res.json().catch(() => ({}));
       toast.error(d.error || "Could not update");
     }
   };
 
   const assignChat = (username: string) => {
-    const who = username
-      ? (teammates.find((t) => t.username === username)?.name || username)
-      : "";
+    const who = username ? teammates.find((t) => t.username === username)?.name || username : "";
     updateWorkflow(
       { assignedTo: username },
       username
-        ? (username === me.username ? "✅ Assigned to you" : `✅ Assigned to ${who}`)
+        ? username === me.username
+          ? "✅ Assigned to you"
+          : `✅ Assigned to ${who}`
         : "Unassigned",
     );
   };
@@ -906,7 +959,11 @@ export function Inbox() {
     updateWorkflow(
       // Leaving resolved/pending clears any leftover snooze so the chat resurfaces.
       status === "open" ? { status, snoozeUntil: "" } : { status },
-      status === "resolved" ? "✅ Marked resolved" : status === "pending" ? "⏳ Marked pending" : "Re-opened",
+      status === "resolved"
+        ? "✅ Marked resolved"
+        : status === "pending"
+          ? "⏳ Marked pending"
+          : "Re-opened",
     );
 
   const snoozeChat = (hours: number | null) => {
@@ -932,13 +989,20 @@ export function Inbox() {
     try {
       const raw = localStorage.getItem("hidden-label-chips");
       if (raw) setHiddenLabels(new Set(JSON.parse(raw) as string[]));
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }, []);
   const toggleLabelVisibility = (id: string) => {
     setHiddenLabels((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      try { localStorage.setItem("hidden-label-chips", JSON.stringify([...next])); } catch { /* ignore */ }
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      try {
+        localStorage.setItem("hidden-label-chips", JSON.stringify([...next]));
+      } catch {
+        /* ignore */
+      }
       return next;
     });
   };
@@ -953,17 +1017,23 @@ export function Inbox() {
         privateLimit: d.privateLimit || 5,
         canPublic: !!d.canPublic,
       });
-    } catch { /* transient */ }
+    } catch {
+      /* transient */
+    }
   }, []);
 
   // Optimistic label toggle on the open chat (the dialog already saved it).
   const onChatLabelToggled = (labelId: string, on: boolean) => {
     if (!active) return;
-    setChats((prev) => prev.map((c) => {
-      if (c.phone !== active) return c;
-      const labels = on ? [...new Set([...(c.labels || []), labelId])] : (c.labels || []).filter((id) => id !== labelId);
-      return { ...c, labels };
-    }));
+    setChats((prev) =>
+      prev.map((c) => {
+        if (c.phone !== active) return c;
+        const labels = on
+          ? [...new Set([...(c.labels || []), labelId])]
+          : (c.labels || []).filter((id) => id !== labelId);
+        return { ...c, labels };
+      }),
+    );
   };
 
   // If the active filter is a label that no longer exists (or was hidden from
@@ -984,7 +1054,10 @@ export function Inbox() {
       const fd = new FormData();
       fd.append("file", file);
       fd.append("kind", kind);
-      const res = await fetch(`/api/chats/${encodeURIComponent(active)}/send-file`, { method: "POST", body: fd });
+      const res = await fetch(`/api/chats/${encodeURIComponent(active)}/send-file`, {
+        method: "POST",
+        body: fd,
+      });
       if (res.ok) {
         toast.success("Sent", { id: t });
         loadMessages(active);
@@ -1006,16 +1079,23 @@ export function Inbox() {
     if (!active || aiMenuBusy) return;
     setAiMenuBusy(true);
     try {
-      const res = await fetch(`/api/chats/${encodeURIComponent(active)}/suggest`, { method: "POST" });
+      const res = await fetch(`/api/chats/${encodeURIComponent(active)}/suggest`, {
+        method: "POST",
+      });
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.suggestion) setDraft(d.suggestion);
       else toast.error(d.error || "Could not generate a suggestion");
-    } catch { toast.error("Could not generate a suggestion"); }
-    finally { setAiMenuBusy(false); }
+    } catch {
+      toast.error("Could not generate a suggestion");
+    } finally {
+      setAiMenuBusy(false);
+    }
   };
 
   // Rewrite / translate (#36): replaces the current draft with the AI's version.
-  const rewriteDraft = async (action: "translate_en" | "translate_local" | "formal" | "casual" | "fix") => {
+  const rewriteDraft = async (
+    action: "translate_en" | "translate_local" | "formal" | "casual" | "fix",
+  ) => {
     if (!draft.trim() || aiMenuBusy) return;
     setAiMenuBusy(true);
     try {
@@ -1027,8 +1107,11 @@ export function Inbox() {
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.text) setDraft(d.text);
       else toast.error(d.error || "Rewrite failed");
-    } catch { toast.error("Rewrite failed"); }
-    finally { setAiMenuBusy(false); }
+    } catch {
+      toast.error("Rewrite failed");
+    } finally {
+      setAiMenuBusy(false);
+    }
   };
 
   // Commerce (#43): send a product card into the open chat.
@@ -1057,7 +1140,9 @@ export function Inbox() {
    */
   const sendBooking = async () => {
     if (!active) return;
-    const res = await fetch(`/api/chats/${encodeURIComponent(active)}/send-booking`, { method: "POST" });
+    const res = await fetch(`/api/chats/${encodeURIComponent(active)}/send-booking`, {
+      method: "POST",
+    });
     if (res.ok) {
       toast.success("📅 Booking options sent");
       loadMessages(active);
@@ -1094,16 +1179,16 @@ export function Inbox() {
       body: JSON.stringify({ customName: nameDraft.trim() }),
     });
     if (res.ok) {
-      toast.success(
-        nameDraft.trim() ? "Name saved" : "Name reset to WhatsApp profile",
-      );
+      toast.success(nameDraft.trim() ? "Name saved" : "Name reset to WhatsApp profile");
       setNameOpen(false);
       loadChats();
     } else toast.error("Could not save");
   };
 
   // Media & links dialog fetches + paginates itself — just open it.
-  const openMedia = () => { if (active) setMediaOpen(true); };
+  const openMedia = () => {
+    if (active) setMediaOpen(true);
+  };
 
   const openTools = async () => {
     setToolsOpen(true);
@@ -1163,8 +1248,7 @@ export function Inbox() {
     });
     setAiTesting(false);
     const d = await res.json().catch(() => ({}));
-    if (d.ok)
-      toast.success(`✓ Reply received: "${String(d.reply).slice(0, 80)}"`);
+    if (d.ok) toast.success(`✓ Reply received: "${String(d.reply).slice(0, 80)}"`);
     else toast.error(d.error || "Test failed");
   };
 
@@ -1202,14 +1286,11 @@ export function Inbox() {
   const sendTemplate = async (t: Tpl) => {
     if (!active || sending) return;
     setSending(true);
-    const res = await fetch(
-      `/api/chats/${encodeURIComponent(active)}/send-template`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ templateId: t.id }),
-      },
-    );
+    const res = await fetch(`/api/chats/${encodeURIComponent(active)}/send-template`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ templateId: t.id }),
+    });
     setSending(false);
     if (res.ok) {
       // Strip only the trailing "/query" token — any text typed before it stays.
@@ -1232,10 +1313,10 @@ export function Inbox() {
     const fd = new FormData();
     fd.append("file", pendingImg.file);
     fd.append("caption", imgCaption.trim());
-    const res = await fetch(
-      `/api/chats/${encodeURIComponent(active)}/send-image`,
-      { method: "POST", body: fd },
-    );
+    const res = await fetch(`/api/chats/${encodeURIComponent(active)}/send-image`, {
+      method: "POST",
+      body: fd,
+    });
     setSending(false);
     if (res.ok) {
       loadMessages(active);
@@ -1250,11 +1331,18 @@ export function Inbox() {
   };
 
   const resetTemplateForm = () => {
-    setTShort(""); setTTitle(""); setTText(""); setTFile(null); setTEditId(null);
+    setTShort("");
+    setTTitle("");
+    setTText("");
+    setTFile(null);
+    setTEditId(null);
   };
   const startEditTemplate = (t: Tpl) => {
-    setTEditId(t.id); setTShort(t.shortcut); setTTitle(t.title === t.shortcut ? "" : t.title);
-    setTText(t.text); setTFile(null);
+    setTEditId(t.id);
+    setTShort(t.shortcut);
+    setTTitle(t.title === t.shortcut ? "" : t.title);
+    setTText(t.text);
+    setTFile(null);
   };
   const saveTemplate = async () => {
     const editing = !!tEditId;
@@ -1285,8 +1373,10 @@ export function Inbox() {
     fd.append("id", t.id);
     fd.append("enabled", t.enabled ? "false" : "true");
     const res = await fetch("/api/templates", { method: "PATCH", body: fd });
-    if (res.ok) { loadTemplates(); toast.success(t.enabled ? "Template disabled" : "Template enabled"); }
-    else toast.error("Couldn't update the template");
+    if (res.ok) {
+      loadTemplates();
+      toast.success(t.enabled ? "Template disabled" : "Template enabled");
+    } else toast.error("Couldn't update the template");
   };
   const delTemplate = async (id: string) => {
     if (tEditId === id) resetTemplateForm();
@@ -1349,12 +1439,17 @@ export function Inbox() {
     if (!selTpl || bcSending) return;
     setBcSending(true);
     // schedule (#19): combine the picked day + time client-side
-    const schedAt = schedOn && schedDay
-      ? new Date(new Date(schedDay).setHours(
-          parseInt(schedTime.split(":")[0] || "9", 10),
-          parseInt(schedTime.split(":")[1] || "0", 10), 0, 0,
-        )).toISOString()
-      : undefined;
+    const schedAt =
+      schedOn && schedDay
+        ? new Date(
+            new Date(schedDay).setHours(
+              parseInt(schedTime.split(":")[0] || "9", 10),
+              parseInt(schedTime.split(":")[1] || "0", 10),
+              0,
+              0,
+            ),
+          ).toISOString()
+        : undefined;
     const res = await fetch("/api/campaigns", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1364,16 +1459,22 @@ export function Inbox() {
         varMode: selTpl.varCount > 0 ? varMode : "none",
         varText,
         recipients:
-          recMode === "all" ? "all"
-          : recMode === "label" ? `label:${recLabel}`
-          : recText.split(/[\s,;]+/).filter(Boolean),
+          recMode === "all"
+            ? "all"
+            : recMode === "label"
+              ? `label:${recLabel}`
+              : recText.split(/[\s,;]+/).filter(Boolean),
         ...(schedAt ? { scheduledAt: schedAt } : {}),
       }),
     });
     setBcSending(false);
     const d = await res.json().catch(() => ({}));
     if (res.ok) {
-      toast.success(schedAt ? `⏰ Campaign scheduled — ${d.total} recipients` : `📢 Campaign started — ${d.total} recipients`);
+      toast.success(
+        schedAt
+          ? `⏰ Campaign scheduled — ${d.total} recipients`
+          : `📢 Campaign started — ${d.total} recipients`,
+      );
       setRecText("");
       setSchedOn(false);
       loadCampaigns();
@@ -1389,9 +1490,11 @@ export function Inbox() {
     });
     const d = await res.json().catch(() => ({}));
     if (res.ok) {
-      toast.success(d.result === "sent-now"
-        ? "📢 Sending now"
-        : `⏰ Rescheduled to ${new Date(iso).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`);
+      toast.success(
+        d.result === "sent-now"
+          ? "📢 Sending now"
+          : `⏰ Rescheduled to ${new Date(iso).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`,
+      );
       loadCampaigns();
     } else toast.error(d.error || "Could not reschedule");
   };
@@ -1439,21 +1542,31 @@ export function Inbox() {
     // label chips filter on the label id, regardless of workflow state
     if (filter.startsWith("label:")) return (c.labels || []).includes(filter.slice(6));
     switch (filter) {
-      case "unread": return c.unread > 0 && c.status !== "resolved" && !isSnoozed(c);
-      case "mine": return c.assignedTo === me.username && c.status !== "resolved" && !isSnoozed(c);
-      case "unassigned": return !c.assignedTo && c.status !== "resolved" && !isSnoozed(c);
-      case "pending": return c.status === "pending" && !isSnoozed(c);
-      case "resolved": return c.status === "resolved";
-      case "snoozed": return isSnoozed(c);
-      default: return c.status !== "resolved" && !isSnoozed(c); // "all" = the working list
+      case "unread":
+        return c.unread > 0 && c.status !== "resolved" && !isSnoozed(c);
+      case "mine":
+        return c.assignedTo === me.username && c.status !== "resolved" && !isSnoozed(c);
+      case "unassigned":
+        return !c.assignedTo && c.status !== "resolved" && !isSnoozed(c);
+      case "pending":
+        return c.status === "pending" && !isSnoozed(c);
+      case "resolved":
+        return c.status === "resolved";
+      case "snoozed":
+        return isSnoozed(c);
+      default:
+        return c.status !== "resolved" && !isSnoozed(c); // "all" = the working list
     }
   });
   const activeChat = chats.find((c) => c.phone === active);
   const totalUnread = chats.reduce((a, c) => a + c.unread, 0);
   // chip counters (computed over ALL chats, not the filtered view)
   const filterCounts = {
-    mine: chats.filter((c) => c.assignedTo === me.username && c.status !== "resolved" && !isSnoozed(c)).length,
-    unassigned: chats.filter((c) => !c.assignedTo && c.status !== "resolved" && !isSnoozed(c)).length,
+    mine: chats.filter(
+      (c) => c.assignedTo === me.username && c.status !== "resolved" && !isSnoozed(c),
+    ).length,
+    unassigned: chats.filter((c) => !c.assignedTo && c.status !== "resolved" && !isSnoozed(c))
+      .length,
   };
 
   // "/" template shortcut picker — triggers at the start OR after a space
@@ -1466,8 +1579,7 @@ export function Inbox() {
       ? templates.filter(
           (t) =>
             t.enabled && // disabled templates never show while chatting
-            (t.shortcut.includes(slashQuery) ||
-              t.title.toLowerCase().includes(slashQuery)),
+            (t.shortcut.includes(slashQuery) || t.title.toLowerCase().includes(slashQuery)),
         )
       : [];
 
@@ -1477,171 +1589,200 @@ export function Inbox() {
       {needsSetup && !setupDismissed && isEditor && (
         <div className="flex shrink-0 items-center gap-2 bg-amber-500 px-3 py-2 text-sm text-white dark:bg-amber-600">
           <Settings2 className="h-4 w-4 shrink-0" />
-          <button onClick={() => router.push("/admin")} className="flex min-w-0 flex-1 items-center gap-1 text-left font-medium hover:underline">
+          <button
+            onClick={() => router.push("/admin")}
+            className="flex min-w-0 flex-1 items-center gap-1 text-left font-medium hover:underline"
+          >
             <span className="truncate">Finish setup — connect WhatsApp &amp; image hosting</span>
             <ArrowRight className="h-4 w-4 shrink-0" />
           </button>
-          <button onClick={() => setSetupDismissed(true)} aria-label="Dismiss" className="rounded-full p-1 text-white/80 transition hover:bg-white/20 hover:text-white">✕</button>
+          <button
+            onClick={() => setSetupDismissed(true)}
+            aria-label="Dismiss"
+            className="rounded-full p-1 text-white/80 transition hover:bg-white/20 hover:text-white"
+          >
+            ✕
+          </button>
         </div>
       )}
       <div className="flex min-h-0 flex-1 overflow-hidden">
-      {/* ============ Sidebar ============ */}
-      <ChatSidebar
-        appName={brand.appName}
-        businessNumber={brand.businessNumber}
-        totalUnread={totalUnread}
-        me={me}
-        isEditor={isEditor}
-        isAdmin={isAdmin}
-        commerceOn={commerceOn}
-        search={search}
-        onSearch={setSearch}
-        filter={filter}
-        onFilter={setFilter}
-        filterCounts={filterCounts}
-        labels={labelsList.filter((l) => !hiddenLabels.has(l.id))}
-        onManageLabels={() => setManageLabelsOpen(true)}
-        showingSearch={searching2}
-        searching={searching}
-        hits={hits}
-        chats={filtered}
-        chatsLoaded={chatsLoaded}
-        active={active}
-        onOpenChat={openChat}
-        notify={notify}
-        onToggleNotify={notify ? disableNotify : enableNotify}
-        themeMode={themeMode}
-        onTheme={applyTheme}
-        onNewChat={() => setNewChatOpen(true)}
-        onNavigate={(p) => router.push(p)}
-        onOpenTemplates={() => setTplOpen(true)}
-        onOpenBroadcast={openBroadcast}
-        onOpenAi={openAi}
-        onOpenTools={openTools}
-        onOpenStats={openStats}
-        onLogout={() => setLogoutOpen(true)}
-      />
+        {/* ============ Sidebar ============ */}
+        <ChatSidebar
+          appName={brand.appName}
+          businessNumber={brand.businessNumber}
+          totalUnread={totalUnread}
+          me={me}
+          isEditor={isEditor}
+          isAdmin={isAdmin}
+          commerceOn={commerceOn}
+          search={search}
+          onSearch={setSearch}
+          filter={filter}
+          onFilter={setFilter}
+          filterCounts={filterCounts}
+          labels={labelsList.filter((l) => !hiddenLabels.has(l.id))}
+          onManageLabels={() => setManageLabelsOpen(true)}
+          showingSearch={searching2}
+          searching={searching}
+          hits={hits}
+          chats={filtered}
+          chatsLoaded={chatsLoaded}
+          active={active}
+          onOpenChat={openChat}
+          notify={notify}
+          onToggleNotify={notify ? disableNotify : enableNotify}
+          themeMode={themeMode}
+          onTheme={applyTheme}
+          onNewChat={() => setNewChatOpen(true)}
+          onNavigate={(p) => router.push(p)}
+          onOpenTemplates={() => setTplOpen(true)}
+          onOpenBroadcast={openBroadcast}
+          onOpenAi={openAi}
+          onOpenTools={openTools}
+          onOpenStats={openStats}
+          onLogout={() => setLogoutOpen(true)}
+        />
 
-      {/* ============ Conversation ============ */}
-      <main
-        className={`${active ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}
-      >
-        {!active ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 text-muted-foreground">
-            <div className="text-7xl">💬</div>
-            <p className="text-lg font-medium">{brand.appName}</p>
-            <p className="text-sm">Select a conversation — it updates live.</p>
-          </div>
-        ) : (
-          <>
-            <ConversationHeader
-              selectMode={selectMode}
-              selectedCount={selected.size}
-              onExitSelect={exitSelect}
-              onCopySelected={() => copyMessages(messages.filter((m) => selected.has(m.id)))}
-              // only text/images can be re-sent by the forward pipeline (never notes/files)
-              onForwardSelected={() => { setForwardMsgs(messages.filter((m) => selected.has(m.id) && (m.type === "text" || m.type === "image" || m.type === "other"))); setFwdPhone(""); setFwdSearch(""); }}
-              onDeleteSelected={() => deleteMessages(messages.filter((m) => selected.has(m.id)))}
-              onBack={closeChat}
-              name={activeChat?.name || ""}
-              phone={active || ""}
-              blocked={blocked}
-              messageCount={messages.length}
-              assignedTo={convAssigned}
-              status={convStatus}
-              snoozeUntil={convSnooze}
-              teammates={teammates}
-              meUsername={me.username}
-              viewers={viewers}
-              onAssign={assignChat}
-              onStatus={setChatStatus}
-              onSnooze={snoozeChat}
-              onSnoozeUntil={snoozeChatUntil}
-              onOpenLabels={() => setChatLabelsOpen(true)}
-              onOpenProfile={() => setProfileOpen(true)}
-              aiEnabled={aiEnabled}
-              aiBusy={aiBusy}
-              onToggleAi={toggleAi}
-              searchOpen={chatSearchOpen}
-              searchQ={chatSearchQ}
-              onSearchQ={setChatSearchQ}
-              searchBusy={chatSearching || jumpLoading}
-              matchCount={chatHitsTotal}
-              matchIndex={chatSearchIdx}
-              onNavPrev={() => jumpToHit(Math.min(chatSearchIdx + 1, chatHitsTotal - 1))}
-              onNavNext={() => jumpToHit(Math.max(chatSearchIdx - 1, 0))}
-              onCloseSearch={closeChatSearch}
-              onOpenSearch={() => { setChatSearchQ(""); setChatHits([]); setChatSearchOpen(true); }}
-              onOpenMedia={openMedia}
-              onEditName={() => { setNameDraft(activeChat?.name || ""); setNameOpen(true); }}
-              muted={muted}
-              onToggleMute={toggleMute}
-              onExport={() => { if (active) window.open(`/api/chats/${encodeURIComponent(active)}/export`, "_blank"); }}
-              onToggleBlock={toggleBlock}
-              onClearChat={() => setDeleteOpen(true)}
-              canClearChat={isEditor}
-            />
+        {/* ============ Conversation ============ */}
+        <main className={`${active ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}>
+          {!active ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 text-muted-foreground">
+              <div className="text-7xl">💬</div>
+              <p className="text-lg font-medium">{brand.appName}</p>
+              <p className="text-sm">Select a conversation — it updates live.</p>
+            </div>
+          ) : (
+            <>
+              <ConversationHeader
+                selectMode={selectMode}
+                selectedCount={selected.size}
+                onExitSelect={exitSelect}
+                onCopySelected={() => copyMessages(messages.filter((m) => selected.has(m.id)))}
+                // only text/images can be re-sent by the forward pipeline (never notes/files)
+                onForwardSelected={() => {
+                  setForwardMsgs(
+                    messages.filter(
+                      (m) =>
+                        selected.has(m.id) &&
+                        (m.type === "text" || m.type === "image" || m.type === "other"),
+                    ),
+                  );
+                  setFwdPhone("");
+                  setFwdSearch("");
+                }}
+                onDeleteSelected={() => deleteMessages(messages.filter((m) => selected.has(m.id)))}
+                onBack={closeChat}
+                name={activeChat?.name || ""}
+                phone={active || ""}
+                blocked={blocked}
+                messageCount={messages.length}
+                assignedTo={convAssigned}
+                status={convStatus}
+                snoozeUntil={convSnooze}
+                teammates={teammates}
+                meUsername={me.username}
+                viewers={viewers}
+                onAssign={assignChat}
+                onStatus={setChatStatus}
+                onSnooze={snoozeChat}
+                onSnoozeUntil={snoozeChatUntil}
+                onOpenLabels={() => setChatLabelsOpen(true)}
+                onOpenProfile={() => setProfileOpen(true)}
+                aiEnabled={aiEnabled}
+                aiBusy={aiBusy}
+                onToggleAi={toggleAi}
+                searchOpen={chatSearchOpen}
+                searchQ={chatSearchQ}
+                onSearchQ={setChatSearchQ}
+                searchBusy={chatSearching || jumpLoading}
+                matchCount={chatHitsTotal}
+                matchIndex={chatSearchIdx}
+                onNavPrev={() => jumpToHit(Math.min(chatSearchIdx + 1, chatHitsTotal - 1))}
+                onNavNext={() => jumpToHit(Math.max(chatSearchIdx - 1, 0))}
+                onCloseSearch={closeChatSearch}
+                onOpenSearch={() => {
+                  setChatSearchQ("");
+                  setChatHits([]);
+                  setChatSearchOpen(true);
+                }}
+                onOpenMedia={openMedia}
+                onEditName={() => {
+                  setNameDraft(activeChat?.name || "");
+                  setNameOpen(true);
+                }}
+                muted={muted}
+                onToggleMute={toggleMute}
+                onExport={() => {
+                  if (active)
+                    window.open(`/api/chats/${encodeURIComponent(active)}/export`, "_blank");
+                }}
+                onToggleBlock={toggleBlock}
+                onClearChat={() => setDeleteOpen(true)}
+                canClearChat={isEditor}
+              />
 
-            {blocked && (
-              <div className="flex shrink-0 items-center justify-center gap-2 bg-red-50 py-1.5 text-xs text-red-600 dark:bg-red-950/40">
-                <Ban className="h-3.5 w-3.5" /> This contact is blocked — the AI
-                won&apos;t reply. Their messages are still logged.
-              </div>
-            )}
+              {blocked && (
+                <div className="flex shrink-0 items-center justify-center gap-2 bg-red-50 py-1.5 text-xs text-red-600 dark:bg-red-950/40">
+                  <Ban className="h-3.5 w-3.5" /> This contact is blocked — the AI won&apos;t reply.
+                  Their messages are still logged.
+                </div>
+              )}
 
-            <MessageList
-              messages={messages}
-              msgsLoading={msgsLoading}
-              hasMore={hasMore}
-              loadingOlder={loadingOlder}
-              onLoadOlder={loadOlder}
-              senderName={activeChat?.name || "Customer"}
-              onMsgAction={handleMsgAction}
-              onPreview={setPreview}
-              deletingIds={deletingIds}
-              selectMode={selectMode}
-              selected={selected}
-              onToggleSelect={toggleSelect}
-              initialIds={initialIdsRef.current}
-              aiEnabled={aiEnabled}
-              blocked={blocked}
-              chatKey={active || ""}
-              flashId={flashId}
-            />
+              <MessageList
+                messages={messages}
+                msgsLoading={msgsLoading}
+                hasMore={hasMore}
+                loadingOlder={loadingOlder}
+                onLoadOlder={loadOlder}
+                senderName={activeChat?.name || "Customer"}
+                onMsgAction={handleMsgAction}
+                onPreview={setPreview}
+                deletingIds={deletingIds}
+                selectMode={selectMode}
+                selected={selected}
+                onToggleSelect={toggleSelect}
+                initialIds={initialIdsRef.current}
+                aiEnabled={aiEnabled}
+                blocked={blocked}
+                chatKey={active || ""}
+                flashId={flashId}
+              />
 
-            <Composer
-              draft={draft}
-              onDraft={setDraft}
-              onSend={() => sendText()}
-              sending={sending}
-              blocked={blocked}
-              aiEnabled={aiEnabled}
-              noteMode={noteMode}
-              onToggleNoteMode={() => setNoteMode((v) => !v)}
-              onSendNote={sendNote}
-              onTyped={() => { lastTypedRef.current = Date.now(); }}
-              replyTo={replyTo}
-              onCancelReply={() => setReplyTo(null)}
-              slashActive={slashQuery !== null}
-              slashMatches={slashMatches}
-              onPickTemplate={sendTemplate}
-              onPickImage={pickImage}
-              onPickDocument={(f) => sendFile(f, "document")}
-              onPickAudio={(f) => sendFile(f, "audio")}
-              scheduledCount={scheduledCount}
-              onOpenSchedule={() => setScheduleOpen(true)}
-              onOpenProducts={commerceOn ? () => setProductPickerOpen(true) : undefined}
-              onSendBooking={bookingOn ? sendBooking : undefined}
-              copilotEnabled={copilotEnabled}
-              translateEnabled={translateEnabled}
-              translateLanguage={translateLanguage}
-              aiBusy={aiMenuBusy}
-              onSuggest={suggestReply}
-              onRewrite={rewriteDraft}
-            />
-          </>
-        )}
-      </main>
+              <Composer
+                draft={draft}
+                onDraft={setDraft}
+                onSend={() => sendText()}
+                sending={sending}
+                blocked={blocked}
+                aiEnabled={aiEnabled}
+                noteMode={noteMode}
+                onToggleNoteMode={() => setNoteMode((v) => !v)}
+                onSendNote={sendNote}
+                onTyped={() => {
+                  lastTypedRef.current = Date.now();
+                }}
+                replyTo={replyTo}
+                onCancelReply={() => setReplyTo(null)}
+                slashActive={slashQuery !== null}
+                slashMatches={slashMatches}
+                onPickTemplate={sendTemplate}
+                onPickImage={pickImage}
+                onPickDocument={(f) => sendFile(f, "document")}
+                onPickAudio={(f) => sendFile(f, "audio")}
+                scheduledCount={scheduledCount}
+                onOpenSchedule={() => setScheduleOpen(true)}
+                onOpenProducts={commerceOn ? () => setProductPickerOpen(true) : undefined}
+                onSendBooking={bookingOn ? sendBooking : undefined}
+                copilotEnabled={copilotEnabled}
+                translateEnabled={translateEnabled}
+                translateLanguage={translateLanguage}
+                aiBusy={aiMenuBusy}
+                onSuggest={suggestReply}
+                onRewrite={rewriteDraft}
+              />
+            </>
+          )}
+        </main>
       </div>
 
       {/* Image confirm */}
@@ -1651,19 +1792,35 @@ export function Inbox() {
         onCaption={setImgCaption}
         sending={sending}
         chatName={activeChat?.name || "+" + active}
-        onCancel={() => { if (pendingImg) URL.revokeObjectURL(pendingImg.url); setPendingImg(null); }}
+        onCancel={() => {
+          if (pendingImg) URL.revokeObjectURL(pendingImg.url);
+          setPendingImg(null);
+        }}
         onSend={confirmSendImage}
       />
 
       {/* Logout + delete-conversation confirms */}
       <LogoutDialog open={logoutOpen} onOpenChange={setLogoutOpen} onConfirm={doLogout} />
-      <DeleteChatDialog open={deleteOpen} onOpenChange={setDeleteOpen} chatName={activeChat?.name || "+" + active} onConfirm={deleteConversation} />
-      <ConfirmDialog state={confirm} onOpenChange={(o) => { if (!o) setConfirm(null); }} />
+      <DeleteChatDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        chatName={activeChat?.name || "+" + active}
+        onConfirm={deleteConversation}
+      />
+      <ConfirmDialog
+        state={confirm}
+        onOpenChange={(o) => {
+          if (!o) setConfirm(null);
+        }}
+      />
 
       {/* Templates manager */}
       <TemplatesDialog
         open={tplOpen}
-        onOpenChange={(o) => { setTplOpen(o); if (!o) resetTemplateForm(); }}
+        onOpenChange={(o) => {
+          setTplOpen(o);
+          if (!o) resetTemplateForm();
+        }}
         shortcut={tShort}
         onShortcut={setTShort}
         title={tTitle}
@@ -1679,7 +1836,15 @@ export function Inbox() {
         onCancelEdit={resetTemplateForm}
         onToggle={toggleTemplate}
         templates={templates}
-        onDelete={(id) => setConfirm({ title: "Delete template?", message: "This quick-reply will be permanently removed.", confirmLabel: "Delete", destructive: true, onConfirm: () => delTemplate(id) })}
+        onDelete={(id) =>
+          setConfirm({
+            title: "Delete template?",
+            message: "This quick-reply will be permanently removed.",
+            confirmLabel: "Delete",
+            destructive: true,
+            onConfirm: () => delTemplate(id),
+          })
+        }
       />
 
       {/* Search in chat */}
@@ -1691,7 +1856,10 @@ export function Inbox() {
         onOpenChange={setMediaOpen}
         phone={active}
         onPreview={setPreview}
-        onJump={(id, createdAt) => { setMediaOpen(false); jumpToMessage(id, createdAt); }}
+        onJump={(id, createdAt) => {
+          setMediaOpen(false);
+          jumpToMessage(id, createdAt);
+        }}
       />
 
       {/* Edit contact name */}
@@ -1710,7 +1878,11 @@ export function Inbox() {
         tplErr={tplErr}
         tpls={tpls}
         selTpl={selTpl}
-        onPickTemplate={(name) => { const t = tpls?.find((x) => x.name === name) || null; setSelTpl(t); setVarMode(t && t.varCount > 0 ? "name" : "none"); }}
+        onPickTemplate={(name) => {
+          const t = tpls?.find((x) => x.name === name) || null;
+          setSelTpl(t);
+          setVarMode(t && t.varCount > 0 ? "name" : "none");
+        }}
         varMode={varMode}
         onVarMode={setVarMode}
         varText={varText}
@@ -1732,7 +1904,16 @@ export function Inbox() {
         sending={bcSending}
         onSend={sendBroadcast}
         campaigns={campaigns}
-        onCancelCampaign={(id) => setConfirm({ title: "Cancel this campaign?", message: "Remaining messages won't be sent. Already-delivered messages aren't affected.", confirmLabel: "Cancel campaign", destructive: true, onConfirm: () => cancelCampaign(id) })}
+        onCancelCampaign={(id) =>
+          setConfirm({
+            title: "Cancel this campaign?",
+            message:
+              "Remaining messages won't be sent. Already-delivered messages aren't affected.",
+            confirmLabel: "Cancel campaign",
+            destructive: true,
+            onConfirm: () => cancelCampaign(id),
+          })
+        }
         onRetryCampaign={retryCampaign}
         onReschedule={rescheduleCampaign}
       />
@@ -1766,19 +1947,47 @@ export function Inbox() {
       <MessageActionsDialog
         msg={msgMenu}
         onClose={() => setMsgMenu(null)}
-        onReply={() => { if (msgMenu) setReplyTo(msgMenu); setMsgMenu(null); }}
-        onCopy={() => { if (msgMenu) copyMessages([msgMenu]); }}
-        onForward={() => { if (msgMenu) { setForwardMsgs([msgMenu]); setFwdPhone(""); setFwdSearch(""); } setMsgMenu(null); }}
-        onSelectMore={() => { if (msgMenu) { setSelectMode(true); setSelected(new Set([msgMenu.id])); } setMsgMenu(null); }}
-        onDelete={() => { if (msgMenu) deleteMessages([msgMenu]); }}
-        onCopyImage={() => { if (msgMenu) copyImage(msgMenu); }}
-        onDownloadImage={() => { if (msgMenu) downloadImage(msgMenu); }}
+        onReply={() => {
+          if (msgMenu) setReplyTo(msgMenu);
+          setMsgMenu(null);
+        }}
+        onCopy={() => {
+          if (msgMenu) copyMessages([msgMenu]);
+        }}
+        onForward={() => {
+          if (msgMenu) {
+            setForwardMsgs([msgMenu]);
+            setFwdPhone("");
+            setFwdSearch("");
+          }
+          setMsgMenu(null);
+        }}
+        onSelectMore={() => {
+          if (msgMenu) {
+            setSelectMode(true);
+            setSelected(new Set([msgMenu.id]));
+          }
+          setMsgMenu(null);
+        }}
+        onDelete={() => {
+          if (msgMenu) deleteMessages([msgMenu]);
+        }}
+        onCopyImage={() => {
+          if (msgMenu) copyImage(msgMenu);
+        }}
+        onDownloadImage={() => {
+          if (msgMenu) downloadImage(msgMenu);
+        }}
       />
 
       {/* Forward picker */}
       <ForwardDialog
         msgs={forwardMsgs}
-        onClose={() => { setForwardMsgs([]); setFwdPhone(""); setFwdSearch(""); }}
+        onClose={() => {
+          setForwardMsgs([]);
+          setFwdPhone("");
+          setFwdSearch("");
+        }}
         phone={fwdPhone}
         onPhone={setFwdPhone}
         search={fwdSearch}
@@ -1809,7 +2018,10 @@ export function Inbox() {
         meUsername={me.username}
         hiddenIds={hiddenLabels}
         onToggleVisible={toggleLabelVisibility}
-        onChanged={() => { loadLabels(); loadChats(); }}
+        onChanged={() => {
+          loadLabels();
+          loadChats();
+        }}
       />
       <ChatLabelsDialog
         open={chatLabelsOpen}

@@ -11,7 +11,10 @@ export const dynamic = "force-dynamic";
 // only; agents can read and reply but never wipe a chat.
 export async function DELETE(_req: Request, ctx: { params: Promise<{ phone: string }> }) {
   if (!(await requireRole("editor"))) {
-    return NextResponse.json({ error: "Only editors and admins can delete a conversation" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Only editors and admins can delete a conversation" },
+      { status: 403 },
+    );
   }
   const { phone } = await ctx.params;
   const db = await getDb();
@@ -53,7 +56,12 @@ export async function GET(req: Request, ctx: { params: Promise<{ phone: string }
   if (before) query.createdAt = { $lt: before };
 
   // Fetch newest `PAGE`, then reverse so the client renders oldest→newest.
-  const docs = await db.collection("wachats").find(query).sort({ createdAt: -1 }).limit(PAGE).toArray();
+  const docs = await db
+    .collection("wachats")
+    .find(query)
+    .sort({ createdAt: -1 })
+    .limit(PAGE)
+    .toArray();
 
   // Self-heal a stale sidebar entry. The rollup is only pruned by this app's
   // own delete endpoint, so if messages disappear any OTHER way — a manual

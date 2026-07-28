@@ -14,7 +14,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
 
   const { phone } = await ctx.params;
   const body = (await req.json().catch(() => ({}))) as { text?: string };
-  const text = String(body.text || "").trim().slice(0, 2000);
+  const text = String(body.text || "")
+    .trim()
+    .slice(0, 2000);
   if (!text) return NextResponse.json({ error: "Note is empty" }, { status: 400 });
 
   const db = await getDb();

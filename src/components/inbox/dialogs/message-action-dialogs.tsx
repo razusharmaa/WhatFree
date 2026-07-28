@@ -2,15 +2,41 @@
 
 // Per-message action sheet (reply / copy / forward / select / delete) and the
 // forward picker (send to a typed number or an existing contact).
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Reply, Copy, Forward, CheckSquare, Trash2, Loader2, Send, Download, ImageIcon } from "lucide-react";
+import {
+  Reply,
+  Copy,
+  Forward,
+  CheckSquare,
+  Trash2,
+  Loader2,
+  Send,
+  Download,
+  ImageIcon,
+} from "lucide-react";
 import { initials } from "@/lib/format";
 import type { Msg, Chat } from "@/components/inbox/types";
 
 /** Long-press / right-click action sheet for a single message. Open when `msg` is set. */
-export function MessageActionsDialog({ msg, onClose, onReply, onCopy, onForward, onSelectMore, onDelete, onCopyImage, onDownloadImage }: {
+export function MessageActionsDialog({
+  msg,
+  onClose,
+  onReply,
+  onCopy,
+  onForward,
+  onSelectMore,
+  onDelete,
+  onCopyImage,
+  onDownloadImage,
+}: {
   msg: Msg | null;
   onClose: () => void;
   onReply: () => void;
@@ -27,13 +53,20 @@ export function MessageActionsDialog({ msg, onClose, onReply, onCopy, onForward,
   const isNote = msg?.type === "note";
   // Forwarding re-sends via the text/image pipeline — docs, audio, video and
   // stickers can't be re-sent that way, so hide Forward for them.
-  const canForward = !isNote && (msg?.type === "text" || msg?.type === "image" || msg?.type === "other");
+  const canForward =
+    !isNote && (msg?.type === "text" || msg?.type === "image" || msg?.type === "other");
   return (
-    <Dialog open={!!msg} onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog
+      open={!!msg}
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
+    >
       <DialogContent className="max-w-xs">
         <DialogHeader>
           <DialogTitle className="line-clamp-2 min-w-0 pr-8 text-sm font-normal leading-snug text-muted-foreground wrap-anywhere">
-            {isNote ? "📝 " : ""}{(msg?.text || "📷 Photo").slice(0, 90)}
+            {isNote ? "📝 " : ""}
+            {(msg?.text || "📷 Photo").slice(0, 90)}
           </DialogTitle>
         </DialogHeader>
         <div className="grid gap-1">
@@ -65,7 +98,11 @@ export function MessageActionsDialog({ msg, onClose, onReply, onCopy, onForward,
               <CheckSquare className="h-4 w-4 text-[#00a884]" /> Select more
             </Button>
           )}
-          <Button variant="ghost" className="justify-start gap-2.5 text-red-600 hover:text-red-600" onClick={onDelete}>
+          <Button
+            variant="ghost"
+            className="justify-start gap-2.5 text-red-600 hover:text-red-600"
+            onClick={onDelete}
+          >
             <Trash2 className="h-4 w-4" /> Delete
           </Button>
         </div>
@@ -75,7 +112,17 @@ export function MessageActionsDialog({ msg, onClose, onReply, onCopy, onForward,
 }
 
 /** Forward one or more messages to a typed number or an existing contact. Open when `msgs` is non-empty. */
-export function ForwardDialog({ msgs, onClose, phone, onPhone, search, onSearch, sending, onForward, chats }: {
+export function ForwardDialog({
+  msgs,
+  onClose,
+  phone,
+  onPhone,
+  search,
+  onSearch,
+  sending,
+  onForward,
+  chats,
+}: {
   msgs: Msg[];
   onClose: () => void;
   phone: string;
@@ -87,17 +134,29 @@ export function ForwardDialog({ msgs, onClose, phone, onPhone, search, onSearch,
   chats: Chat[];
 }) {
   return (
-    <Dialog open={msgs.length > 0} onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog
+      open={msgs.length > 0}
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
+    >
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Forward {msgs.length > 1 ? `${msgs.length} messages` : "message"}</DialogTitle>
+          <DialogTitle>
+            Forward {msgs.length > 1 ? `${msgs.length} messages` : "message"}
+          </DialogTitle>
           <DialogDescription className="line-clamp-2 min-w-0 wrap-anywhere">
             {(msgs[0]?.text || "📷 Photo").slice(0, 90)}
             {msgs.length > 1 ? " …" : ""}
           </DialogDescription>
         </DialogHeader>
         <div className="flex gap-2">
-          <Input placeholder="Send to number… e.g. 97798XXXXXXXX" value={phone} onChange={(e) => onPhone(e.target.value)} inputMode="tel" />
+          <Input
+            placeholder="Send to number… e.g. 97798XXXXXXXX"
+            value={phone}
+            onChange={(e) => onPhone(e.target.value)}
+            inputMode="tel"
+          />
           <Button
             onClick={() => onForward(phone)}
             disabled={sending || phone.replace(/[^\d]/g, "").length < 8}
@@ -107,13 +166,24 @@ export function ForwardDialog({ msgs, onClose, phone, onPhone, search, onSearch,
             {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           </Button>
         </div>
-        <Input placeholder="Search contacts…" value={search} onChange={(e) => onSearch(e.target.value)} />
+        <Input
+          placeholder="Search contacts…"
+          value={search}
+          onChange={(e) => onSearch(e.target.value)}
+        />
         <div className="max-h-56 space-y-1 overflow-y-auto">
-          {chats.filter((c) => c.phone.includes(search) || c.name.toLowerCase().includes(search.toLowerCase())).length === 0 && (
-            <p className="py-6 text-center text-sm text-muted-foreground">{search ? "No contacts match your search." : "No contacts yet."}</p>
+          {chats.filter(
+            (c) => c.phone.includes(search) || c.name.toLowerCase().includes(search.toLowerCase()),
+          ).length === 0 && (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              {search ? "No contacts match your search." : "No contacts yet."}
+            </p>
           )}
           {chats
-            .filter((c) => c.phone.includes(search) || c.name.toLowerCase().includes(search.toLowerCase()))
+            .filter(
+              (c) =>
+                c.phone.includes(search) || c.name.toLowerCase().includes(search.toLowerCase()),
+            )
             .slice(0, 30)
             .map((c) => (
               <button

@@ -13,6 +13,9 @@ export async function GET(req: Request) {
   if (off) return off;
   const sp = new URL(req.url).searchParams;
   return NextResponse.json({
-    submissions: await listSubmissions(sp.get("formId") || "", parseInt(sp.get("limit") || "100", 10) || 100),
+    submissions: await listSubmissions(
+      sp.get("formId") || "",
+      parseInt(sp.get("limit") || "100", 10) || 100,
+    ),
   });
 }

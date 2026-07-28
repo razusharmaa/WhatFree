@@ -12,16 +12,21 @@ export async function GET() {
 
 export async function POST(req: Request) {
   if (!(await isAuthed())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const sub = (await req.json().catch(() => null)) as { endpoint?: string; keys?: { p256dh?: string; auth?: string } } | null;
+  const sub = (await req.json().catch(() => null)) as {
+    endpoint?: string;
+    keys?: { p256dh?: string; auth?: string };
+  } | null;
   if (!sub?.endpoint || !sub.keys?.p256dh || !sub.keys?.auth) {
     return NextResponse.json({ error: "invalid subscription" }, { status: 400 });
   }
   const db = await getDb();
-  await db.collection("wa_push_subs").updateOne(
-    { endpoint: sub.endpoint },
-    { $set: { endpoint: sub.endpoint, keys: sub.keys, updatedAt: new Date().toISOString() } },
-    { upsert: true }
-  );
+  await db
+    .collection("wa_push_subs")
+    .updateOne(
+      { endpoint: sub.endpoint },
+      { $set: { endpoint: sub.endpoint, keys: sub.keys, updatedAt: new Date().toISOString() } },
+      { upsert: true },
+    );
   return NextResponse.json({ ok: true });
 }
 

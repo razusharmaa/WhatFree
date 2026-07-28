@@ -21,16 +21,27 @@ export type User = {
 const norm = (u: string) => u.trim().toLowerCase();
 
 const COMMON_PASSWORDS = new Set([
-  "password", "12345678", "123456789", "qwerty123", "password1", "11111111",
-  "iloveyou", "abc12345", "welcome1", "admin123", "letmein1",
+  "password",
+  "12345678",
+  "123456789",
+  "qwerty123",
+  "password1",
+  "11111111",
+  "iloveyou",
+  "abc12345",
+  "welcome1",
+  "admin123",
+  "letmein1",
 ]);
 
 /** Returns a user-facing problem string if the password is weak, else null. */
 export function passwordProblem(password: string, username?: string): string | null {
   if (password.length < 8) return "Password must be at least 8 characters";
   if (/^(.)\1+$/.test(password)) return "Password is too simple — use a mix of characters";
-  if (username && password.toLowerCase() === username.trim().toLowerCase()) return "Password can't be the same as the username";
-  if (COMMON_PASSWORDS.has(password.toLowerCase())) return "That password is too common — choose a stronger one";
+  if (username && password.toLowerCase() === username.trim().toLowerCase())
+    return "Password can't be the same as the username";
+  if (COMMON_PASSWORDS.has(password.toLowerCase()))
+    return "That password is too common — choose a stronger one";
   return null;
 }
 
@@ -47,7 +58,10 @@ export async function addApprovedEmail(email: string, role: Role, name?: string)
   const exists = await db.collection("wa_users").findOne({ email: em });
   if (exists) throw new Error("That email is already added");
   await db.collection("wa_users").insertOne({
-    email: em, role, name: (name || em.split("@")[0]).trim().slice(0, 60), createdAt: new Date().toISOString(),
+    email: em,
+    role,
+    name: (name || em.split("@")[0]).trim().slice(0, 60),
+    createdAt: new Date().toISOString(),
   });
 }
 
@@ -99,7 +113,8 @@ export async function verifyLogin(username: string, password: string): Promise<U
 export async function createUser(username: string, password: string, role: Role, name?: string) {
   const db = await getDb();
   const un = norm(username);
-  if (!/^[a-z0-9._-]{3,30}$/.test(un)) throw new Error("Username must be 3–30 chars: letters, numbers, . _ -");
+  if (!/^[a-z0-9._-]{3,30}$/.test(un))
+    throw new Error("Username must be 3–30 chars: letters, numbers, . _ -");
   const prob = passwordProblem(password, un);
   if (prob) throw new Error(prob);
   const exists = await db.collection("wa_users").findOne({ username: un });
@@ -119,12 +134,20 @@ export async function listUsers(viewerRole: Role = "admin") {
   const filter = viewerRole === "admin" ? {} : { role: { $ne: "admin" as Role } };
   const users = await db.collection<User>("wa_users").find(filter).sort({ createdAt: 1 }).toArray();
   return users.map((u) => ({
-    id: String(u._id), username: u.username || "", email: u.email || "", name: u.name, role: u.role,
-    disabled: !!u.disabled, method: u.email ? "google" : "password",
+    id: String(u._id),
+    username: u.username || "",
+    email: u.email || "",
+    name: u.name,
+    role: u.role,
+    disabled: !!u.disabled,
+    method: u.email ? "google" : "password",
   }));
 }
 
-export async function updateUser(id: string, patch: { role?: Role; password?: string; disabled?: boolean; name?: string }) {
+export async function updateUser(
+  id: string,
+  patch: { role?: Role; password?: string; disabled?: boolean; name?: string },
+) {
   if (!ObjectId.isValid(id)) throw new Error("invalid id");
   const db = await getDb();
   const target = await db.collection<User>("wa_users").findOne({ _id: new ObjectId(id) });
@@ -158,7 +181,9 @@ export async function deleteUser(id: string) {
   // never remove the last admin
   const target = await db.collection<User>("wa_users").findOne({ _id: new ObjectId(id) });
   if (target?.role === "admin") {
-    const admins = await db.collection("wa_users").countDocuments({ role: "admin", disabled: { $ne: true } });
+    const admins = await db
+      .collection("wa_users")
+      .countDocuments({ role: "admin", disabled: { $ne: true } });
     if (admins <= 1) throw new Error("Can't remove the only admin");
   }
   await db.collection("wa_users").deleteOne({ _id: new ObjectId(id) });

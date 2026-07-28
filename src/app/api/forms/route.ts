@@ -16,7 +16,10 @@ export async function GET() {
 
 export async function POST(req: Request) {
   if (!(await requireRole("editor"))) {
-    return NextResponse.json({ error: "Only editors and admins can manage forms" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Only editors and admins can manage forms" },
+      { status: 403 },
+    );
   }
   const off = await formsOffResponse();
   if (off) return off;

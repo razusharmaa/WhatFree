@@ -2,13 +2,29 @@
 
 // Small confirmation dialogs used by the inbox orchestrator. Presentational —
 // they hold no state of their own; the shell owns the open flag and the action.
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { LogOut, Trash2 } from "lucide-react";
 
 /** A reusable confirm prompt. Open when `state` is set; the shell owns that state. */
-export function ConfirmDialog({ state, onOpenChange }: {
-  state: { title: string; message: string; confirmLabel?: string; destructive?: boolean; onConfirm: () => void } | null;
+export function ConfirmDialog({
+  state,
+  onOpenChange,
+}: {
+  state: {
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    destructive?: boolean;
+    onConfirm: () => void;
+  } | null;
   onOpenChange: (open: boolean) => void;
 }) {
   return (
@@ -19,13 +35,19 @@ export function ConfirmDialog({ state, onOpenChange }: {
           <DialogDescription>{state?.message}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
           <Button
             variant={state?.destructive ? "destructive" : "default"}
             className={state?.destructive ? "gap-1.5" : "gap-1.5 bg-[#00a884] hover:bg-[#008f72]"}
-            onClick={() => { state?.onConfirm(); onOpenChange(false); }}
+            onClick={() => {
+              state?.onConfirm();
+              onOpenChange(false);
+            }}
           >
-            {state?.destructive && <Trash2 className="h-4 w-4" />} {state?.confirmLabel || "Confirm"}
+            {state?.destructive && <Trash2 className="h-4 w-4" />}{" "}
+            {state?.confirmLabel || "Confirm"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -34,7 +56,11 @@ export function ConfirmDialog({ state, onOpenChange }: {
 }
 
 /** Confirm signing out of the inbox. */
-export function LogoutDialog({ open, onOpenChange, onConfirm }: {
+export function LogoutDialog({
+  open,
+  onOpenChange,
+  onConfirm,
+}: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
@@ -49,7 +75,9 @@ export function LogoutDialog({ open, onOpenChange, onConfirm }: {
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
           <Button variant="destructive" onClick={onConfirm} className="gap-1.5">
             <LogOut className="h-4 w-4" /> Log out
           </Button>
@@ -60,7 +88,12 @@ export function LogoutDialog({ open, onOpenChange, onConfirm }: {
 }
 
 /** Confirm permanently deleting the open conversation. */
-export function DeleteChatDialog({ open, onOpenChange, chatName, onConfirm }: {
+export function DeleteChatDialog({
+  open,
+  onOpenChange,
+  chatName,
+  onConfirm,
+}: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   chatName: string;
@@ -76,7 +109,9 @@ export function DeleteChatDialog({ open, onOpenChange, chatName, onConfirm }: {
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
           <Button variant="destructive" onClick={onConfirm} className="gap-1.5">
             <Trash2 className="h-4 w-4" /> Delete
           </Button>

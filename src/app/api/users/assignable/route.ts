@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   if (!(await isAuthed())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const db = await getDb();
-  const users = await db.collection("wa_users")
+  const users = await db
+    .collection("wa_users")
     .find({ disabled: { $ne: true } }, { projection: { username: 1, email: 1, name: 1, role: 1 } })
     .limit(200)
     .toArray();
@@ -20,7 +21,11 @@ export async function GET() {
         // Same identity rule as the session: password accounts use username,
         // Google accounts use their email.
         const id = (u.username as string) || (u.email as string) || "";
-        return { username: id, name: (u.name as string) || id, role: (u.role as string) || "agent" };
+        return {
+          username: id,
+          name: (u.name as string) || id,
+          role: (u.role as string) || "agent",
+        };
       })
       .filter((u) => u.username)
       .sort((a, b) => a.name.localeCompare(b.name)),

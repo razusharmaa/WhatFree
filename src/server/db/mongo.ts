@@ -8,14 +8,13 @@ const dbName = process.env.DB_NAME || "whatsapp_inbox";
 if (!uri) {
   throw new Error(
     "MONGODB_URI is not set — it's the only required environment variable. " +
-    "Add your MongoDB connection string (e.g. a free Atlas cluster) and redeploy."
+      "Add your MongoDB connection string (e.g. a free Atlas cluster) and redeploy.",
   );
 }
 
 declare global {
-  // eslint-disable-next-line no-var
   var _mongoPromise: Promise<MongoClient> | undefined;
-  // eslint-disable-next-line no-var
+
   var _indexesReady: Promise<void> | undefined;
 }
 

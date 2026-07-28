@@ -1,6 +1,10 @@
 import {
-  formatPrice, displayPrice, hasOptions, productPath,
-  type Product, type ProductVariant,
+  formatPrice,
+  displayPrice,
+  hasOptions,
+  productPath,
+  type Product,
+  type ProductVariant,
 } from "@/server/commerce/products";
 
 // The interactive messages that sell a product inside a chat (#43).
@@ -28,15 +32,18 @@ export const productUrl = (baseUrl: string, p: Product) =>
 
 /** Body copy shared by the card and the confirmation message. */
 function cardBody(p: Product, baseUrl: string, variant?: ProductVariant | null): string {
-  const priceLine = variant
-    ? formatPrice(variant.price, p.currency)
-    : displayPrice(p);
-  const discounted = !variant && p.compareAtPrice > p.price
-    ? `  ~${formatPrice(p.compareAtPrice, p.currency)}~`
-    : "";
+  const priceLine = variant ? formatPrice(variant.price, p.currency) : displayPrice(p);
+  const discounted =
+    !variant && p.compareAtPrice > p.price
+      ? `  ~${formatPrice(p.compareAtPrice, p.currency)}~`
+      : "";
   const stockWarning = variant
-    ? (variant.inStock ? "" : "  ·  ⚠️ out of stock")
-    : (p.inStock ? "" : "  ·  ⚠️ out of stock");
+    ? variant.inStock
+      ? ""
+      : "  ·  ⚠️ out of stock"
+    : p.inStock
+      ? ""
+      : "  ·  ⚠️ out of stock";
 
   const lines = [
     `*${p.name}*${variant ? `\n_${variant.label}_` : ""}`,
@@ -53,7 +60,10 @@ function cardBody(p: Product, baseUrl: string, variant?: ProductVariant | null):
   const link = productUrl(baseUrl, p);
   if (link) lines.push("", `🔗 ${link}`);
 
-  return lines.filter((l, i) => l !== "" || i > 1).join("\n").slice(0, BODY_MAX);
+  return lines
+    .filter((l, i) => l !== "" || i > 1)
+    .join("\n")
+    .slice(0, BODY_MAX);
 }
 
 /** The product card: image header + details + "Order now" / "More info". */
@@ -70,7 +80,13 @@ export function buildProductMessage(phone: string, p: Product, baseUrl = "") {
         buttons: [
           // For a product WITH options this opens the variant picker; for a
           // simple product it creates the order straight away.
-          { type: "reply", reply: { id: `order:${p.id}`, title: hasOptions(p) ? "🛒 Choose & order" : "🛒 Order now" } },
+          {
+            type: "reply",
+            reply: {
+              id: `order:${p.id}`,
+              title: hasOptions(p) ? "🛒 Choose & order" : "🛒 Order now",
+            },
+          },
           { type: "reply", reply: { id: `info:${p.id}`, title: "More info" } },
         ],
       },
@@ -99,18 +115,23 @@ export function buildVariantMessage(phone: string, p: Product, baseUrl = "") {
         text: [
           `Choose your ${p.options.map((o) => o.name.toLowerCase()).join(" & ")}:`,
           overflow && link ? `\nMore combinations: ${link}` : "",
-        ].filter(Boolean).join("\n").slice(0, BODY_MAX),
+        ]
+          .filter(Boolean)
+          .join("\n")
+          .slice(0, BODY_MAX),
       },
       action: {
         button: "Select",
-        sections: [{
-          title: clip(p.options.map((o) => o.name).join(" / ") || "Options", SECTION_TITLE_MAX),
-          rows: sellable.map((v) => ({
-            id: `order:${p.id}:${v.id}`,
-            title: clip(v.label, ROW_TITLE_MAX),
-            description: clip(formatPrice(v.price, p.currency), ROW_DESC_MAX),
-          })),
-        }],
+        sections: [
+          {
+            title: clip(p.options.map((o) => o.name).join(" / ") || "Options", SECTION_TITLE_MAX),
+            rows: sellable.map((v) => ({
+              id: `order:${p.id}:${v.id}`,
+              title: clip(v.label, ROW_TITLE_MAX),
+              description: clip(formatPrice(v.price, p.currency), ROW_DESC_MAX),
+            })),
+          },
+        ],
       },
     },
   };
@@ -120,7 +141,12 @@ export function buildVariantMessage(phone: string, p: Product, baseUrl = "") {
  * Confirmation for a customer who arrived from a public product link: they
  * already picked everything on the web page, so one tap turns it into an order.
  */
-export function buildConfirmMessage(phone: string, p: Product, variant: ProductVariant | null, baseUrl = "") {
+export function buildConfirmMessage(
+  phone: string,
+  p: Product,
+  variant: ProductVariant | null,
+  baseUrl = "",
+) {
   return {
     messaging_product: "whatsapp",
     to: phone,
@@ -131,7 +157,13 @@ export function buildConfirmMessage(phone: string, p: Product, variant: ProductV
       body: { text: cardBody(p, baseUrl, variant) },
       action: {
         buttons: [
-          { type: "reply", reply: { id: `order:${p.id}${variant ? `:${variant.id}` : ""}`, title: "✅ Confirm order" } },
+          {
+            type: "reply",
+            reply: {
+              id: `order:${p.id}${variant ? `:${variant.id}` : ""}`,
+              title: "✅ Confirm order",
+            },
+          },
           { type: "reply", reply: { id: `info:${p.id}`, title: "More info" } },
         ],
       },

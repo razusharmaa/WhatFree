@@ -65,21 +65,36 @@ async function askField(phone: string, form: Form, step: number): Promise<void> 
   const body = `${counter}${field.prompt}`;
 
   if (field.type === "choice" && field.options.length > 0) {
-    const choices = field.options.map((o, i) => ({ id: `${FORM_ANSWER_PREFIX}${field.id}:${i}`, title: o }));
-    const payload = field.options.length <= MAX_BUTTONS
-      ? buttonsPayload(phone, body, choices)
-      : listPayload(phone, body, choices, { button: "Choose", sectionTitle: form.name });
+    const choices = field.options.map((o, i) => ({
+      id: `${FORM_ANSWER_PREFIX}${field.id}:${i}`,
+      title: o,
+    }));
+    const payload =
+      field.options.length <= MAX_BUTTONS
+        ? buttonsPayload(phone, body, choices)
+        : listPayload(phone, body, choices, { button: "Choose", sectionTitle: form.name });
     await sendInteractive(phone, payload, body, {
       author: "Form",
-      ...(field.options.length <= MAX_BUTTONS ? { buttons: field.options.slice(0, MAX_BUTTONS) } : {}),
+      ...(field.options.length <= MAX_BUTTONS
+        ? { buttons: field.options.slice(0, MAX_BUTTONS) }
+        : {}),
     });
     return;
   }
   await sendPlainText(phone, body).catch(() => {});
   const db = await getDb();
   await db.collection("wachats").insertOne({
-    phone, name: "", direction: "out", by: "bot", author: "Form", type: "text",
-    mediaId: "", text: body, wamid: "", status: "sent", statusRank: 1,
+    phone,
+    name: "",
+    direction: "out",
+    by: "bot",
+    author: "Form",
+    type: "text",
+    mediaId: "",
+    text: body,
+    wamid: "",
+    status: "sent",
+    statusRank: 1,
     createdAt: new Date().toISOString(),
   });
 }
@@ -88,16 +103,27 @@ async function askField(phone: string, form: Form, step: number): Promise<void> 
 export async function startForm(phone: string, form: Form): Promise<void> {
   const db = await getDb();
   const now = new Date().toISOString();
-  await db.collection("wa_form_sessions").updateOne(
-    { phone },
-    { $set: { phone, formId: form.id, step: 0, answers: {}, startedAt: now, updatedAt: now } },
-    { upsert: true },
-  );
+  await db
+    .collection("wa_form_sessions")
+    .updateOne(
+      { phone },
+      { $set: { phone, formId: form.id, step: 0, answers: {}, startedAt: now, updatedAt: now } },
+      { upsert: true },
+    );
   if (form.intro) {
     await sendPlainText(phone, form.intro).catch(() => {});
     await db.collection("wachats").insertOne({
-      phone, name: "", direction: "out", by: "bot", author: "Form", type: "text",
-      mediaId: "", text: form.intro, wamid: "", status: "sent", statusRank: 1,
+      phone,
+      name: "",
+      direction: "out",
+      by: "bot",
+      author: "Form",
+      type: "text",
+      mediaId: "",
+      text: form.intro,
+      wamid: "",
+      status: "sent",
+      statusRank: 1,
       createdAt: now,
     });
   }
@@ -105,7 +131,10 @@ export async function startForm(phone: string, form: Form): Promise<void> {
 }
 
 /** Validate a raw answer against the field. Returns the clean value or an error. */
-export function validateAnswer(field: FormField, raw: string): { value: string } | { error: string } {
+export function validateAnswer(
+  field: FormField,
+  raw: string,
+): { value: string } | { error: string } {
   const v = raw.trim();
   if (!v) {
     return field.required ? { error: "Please type an answer." } : { value: "" };
@@ -139,16 +168,25 @@ export function validateAnswer(field: FormField, raw: string): { value: string }
  * Feed an inbound message into the active session.
  * Returns true when the message was consumed by the form.
  */
-export async function handleFormMessage(phone: string, text: string, tappedId: string): Promise<boolean> {
+export async function handleFormMessage(
+  phone: string,
+  text: string,
+  tappedId: string,
+): Promise<boolean> {
   const session = await getSession(phone);
   if (!session) return false;
 
   const form = await getForm(session.formId);
-  if (!form || form.fields.length === 0) { await clearSession(phone); return false; }
+  if (!form || form.fields.length === 0) {
+    await clearSession(phone);
+    return false;
+  }
 
   if (isCancelWord(text) && !tappedId) {
     await clearSession(phone);
-    await sendPlainText(phone, "No problem — I've cancelled that. Message us any time. 👋").catch(() => {});
+    await sendPlainText(phone, "No problem — I've cancelled that. Message us any time. 👋").catch(
+      () => {},
+    );
     await logNote(phone, `📝 ${form.name}: cancelled by the customer`);
     return true;
   }
@@ -177,10 +215,12 @@ export async function handleFormMessage(phone: string, text: string, tappedId: s
   const db = await getDb();
 
   if (nextStep < form.fields.length) {
-    await db.collection("wa_form_sessions").updateOne(
-      { phone },
-      { $set: { step: nextStep, answers, updatedAt: new Date().toISOString() } },
-    );
+    await db
+      .collection("wa_form_sessions")
+      .updateOne(
+        { phone },
+        { $set: { step: nextStep, answers, updatedAt: new Date().toISOString() } },
+      );
     await askField(phone, form, nextStep);
     return true;
   }
@@ -190,7 +230,11 @@ export async function handleFormMessage(phone: string, text: string, tappedId: s
 }
 
 /** Last answer received: persist, tag the contact, thank the customer. */
-async function finishForm(phone: string, form: Form, answers: Record<string, string>): Promise<void> {
+async function finishForm(
+  phone: string,
+  form: Form,
+  answers: Record<string, string>,
+): Promise<void> {
   const db = await getDb();
   await clearSession(phone);
 
@@ -199,11 +243,15 @@ async function finishForm(phone: string, form: Form, answers: Record<string, str
     .map((f) => ({ fieldId: f.id, prompt: f.prompt, value: answers[f.id] }));
 
   await db.collection("wa_form_submissions").insertOne({
-    formId: form.id, formName: form.name, phone, answers: rows,
+    formId: form.id,
+    formName: form.name,
+    phone,
+    answers: rows,
     createdAt: new Date().toISOString(),
   });
   if (ObjectId.isValid(form.id)) {
-    await db.collection("wa_forms")
+    await db
+      .collection("wa_forms")
       .updateOne({ _id: new ObjectId(form.id) }, { $inc: { submissions: 1 } })
       .catch(() => {});
   }
@@ -215,18 +263,25 @@ async function finishForm(phone: string, form: Form, answers: Record<string, str
     if (key && answers[f.id]) attrSet[`attributes.${key}`] = answers[f.id];
   }
   if (Object.keys(attrSet).length > 0) {
-    await db.collection("wa_settings").updateOne(
-      { phone },
-      { $set: { phone, ...attrSet } },
-      { upsert: true },
-    );
+    await db
+      .collection("wa_settings")
+      .updateOne({ phone }, { $set: { phone, ...attrSet } }, { upsert: true });
   }
 
   if (form.completion) {
     await sendPlainText(phone, form.completion).catch(() => {});
     await db.collection("wachats").insertOne({
-      phone, name: "", direction: "out", by: "bot", author: "Form", type: "text",
-      mediaId: "", text: form.completion, wamid: "", status: "sent", statusRank: 1,
+      phone,
+      name: "",
+      direction: "out",
+      by: "bot",
+      author: "Form",
+      type: "text",
+      mediaId: "",
+      text: form.completion,
+      wamid: "",
+      status: "sent",
+      statusRank: 1,
       createdAt: new Date().toISOString(),
     });
   }
@@ -236,12 +291,12 @@ async function finishForm(phone: string, form: Form, answers: Record<string, str
 
   // Put it back in the team's queue so a human sees the answers.
   if (form.notifyTeam) {
-    await db.collection("wa_settings").updateOne(
-      { phone },
-      { $set: { phone, status: "open" } },
-      { upsert: true },
-    );
-    await db.collection("wa_reads").updateOne({ phone }, { $set: { phone, readAt: "" } }, { upsert: true });
+    await db
+      .collection("wa_settings")
+      .updateOne({ phone }, { $set: { phone, status: "open" } }, { upsert: true });
+    await db
+      .collection("wa_reads")
+      .updateOne({ phone }, { $set: { phone, readAt: "" } }, { upsert: true });
   }
 }
 
@@ -249,8 +304,15 @@ async function finishForm(phone: string, form: Form, answers: Record<string, str
 async function logNote(phone: string, text: string): Promise<void> {
   const db = await getDb();
   await db.collection("wachats").insertOne({
-    phone, name: "", direction: "out", by: "bot", type: "note",
-    author: "Forms", mediaId: "", text, wamid: "",
+    phone,
+    name: "",
+    direction: "out",
+    by: "bot",
+    type: "note",
+    author: "Forms",
+    mediaId: "",
+    text,
+    wamid: "",
     createdAt: new Date().toISOString(),
   });
 }

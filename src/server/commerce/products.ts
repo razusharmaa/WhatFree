@@ -1,8 +1,6 @@
 import { ObjectId } from "mongodb";
 import { getDb } from "@/server/db/mongo";
-import {
-  slugify, variantKeys, MAX_OPTIONS, MAX_OPTION_VALUES as MAX_VALUES,
-} from "@/lib/variants";
+import { slugify, variantKeys, MAX_OPTIONS, MAX_OPTION_VALUES as MAX_VALUES } from "@/lib/variants";
 
 export { slugify };
 
@@ -94,15 +92,20 @@ function docToProduct(d: Record<string, unknown>): Product {
     brand: (d.brand as string) || "",
     tags: Array.isArray(d.tags) ? (d.tags as string[]).filter(Boolean).slice(0, MAX_TAGS) : [],
     imageUrl: (d.imageUrl as string) || "",
-    images: Array.isArray(d.images) ? (d.images as string[]).filter(Boolean).slice(0, MAX_IMAGES) : [],
+    images: Array.isArray(d.images)
+      ? (d.images as string[]).filter(Boolean).slice(0, MAX_IMAGES)
+      : [],
     sku: (d.sku as string) || "",
     barcode: (d.barcode as string) || "",
     stockQty: typeof d.stockQty === "number" ? d.stockQty : -1,
-    lowStockThreshold: typeof d.lowStockThreshold === "number" ? d.lowStockThreshold : DEFAULT_LOW_STOCK,
+    lowStockThreshold:
+      typeof d.lowStockThreshold === "number" ? d.lowStockThreshold : DEFAULT_LOW_STOCK,
     allowBackorder: d.allowBackorder === true,
     inStock: d.inStock !== false,
     weight: typeof d.weight === "number" ? d.weight : 0,
-    weightUnit: WEIGHT_UNITS.includes(d.weightUnit as WeightUnit) ? (d.weightUnit as WeightUnit) : "kg",
+    weightUnit: WEIGHT_UNITS.includes(d.weightUnit as WeightUnit)
+      ? (d.weightUnit as WeightUnit)
+      : "kg",
     active: d.active !== false,
     seoTitle: (d.seoTitle as string) || "",
     seoDescription: (d.seoDescription as string) || "",
@@ -114,13 +117,31 @@ function docToProduct(d: Record<string, unknown>): Product {
 }
 
 export type ProductInput = {
-  name?: unknown; price?: unknown; compareAtPrice?: unknown; costPerItem?: unknown;
-  currency?: unknown; description?: unknown; category?: unknown; brand?: unknown; tags?: unknown;
-  imageUrl?: unknown; images?: unknown; sku?: unknown; barcode?: unknown;
-  stockQty?: unknown; lowStockThreshold?: unknown; allowBackorder?: unknown;
-  inStock?: unknown; weight?: unknown; weightUnit?: unknown; active?: unknown;
-  seoTitle?: unknown; seoDescription?: unknown;
-  slug?: unknown; options?: unknown; variants?: unknown;
+  name?: unknown;
+  price?: unknown;
+  compareAtPrice?: unknown;
+  costPerItem?: unknown;
+  currency?: unknown;
+  description?: unknown;
+  category?: unknown;
+  brand?: unknown;
+  tags?: unknown;
+  imageUrl?: unknown;
+  images?: unknown;
+  sku?: unknown;
+  barcode?: unknown;
+  stockQty?: unknown;
+  lowStockThreshold?: unknown;
+  allowBackorder?: unknown;
+  inStock?: unknown;
+  weight?: unknown;
+  weightUnit?: unknown;
+  active?: unknown;
+  seoTitle?: unknown;
+  seoDescription?: unknown;
+  slug?: unknown;
+  options?: unknown;
+  variants?: unknown;
 };
 
 /** Money → 2dp, never negative. Returns null when the input isn't a number. */
@@ -152,13 +173,17 @@ function normalizeOptions(raw: unknown): ProductOption[] {
   const seenName = new Set<string>();
   for (const o of raw.slice(0, MAX_OPTIONS)) {
     const rec = (o || {}) as { name?: unknown; values?: unknown };
-    const name = String(rec.name ?? "").trim().slice(0, 30);
+    const name = String(rec.name ?? "")
+      .trim()
+      .slice(0, 30);
     if (!name || seenName.has(name.toLowerCase())) continue;
     const values: string[] = [];
     const seenVal = new Set<string>();
     const rawValues = Array.isArray(rec.values) ? rec.values : [];
     for (const v of rawValues.slice(0, MAX_VALUES)) {
-      const val = String(v ?? "").trim().slice(0, 40);
+      const val = String(v ?? "")
+        .trim()
+        .slice(0, 40);
       if (!val || seenVal.has(val.toLowerCase())) continue;
       seenVal.add(val.toLowerCase());
       values.push(val);
@@ -206,16 +231,32 @@ function buildVariants(
     const rawQty = num(p.stockQty);
     const stockQty = rawQty !== null ? Math.max(-1, Math.trunc(rawQty)) : -1;
     const inStock = p.inStock === false ? false : stockQty < 0 || stockQty > 0;
-    return { id, label, options: opts, price, sku: String(p.sku || "").trim().slice(0, 60), stockQty, inStock };
+    return {
+      id,
+      label,
+      options: opts,
+      price,
+      sku: String(p.sku || "")
+        .trim()
+        .slice(0, 60),
+      stockQty,
+      inStock,
+    };
   });
 }
 
 /** Validate + normalize product fields. Returns an error string or the clean patch. */
-function normalizeInput(input: ProductInput, partial: boolean, current?: Product): string | Record<string, unknown> {
+function normalizeInput(
+  input: ProductInput,
+  partial: boolean,
+  current?: Product,
+): string | Record<string, unknown> {
   const set: Record<string, unknown> = {};
 
   if (input.name !== undefined || !partial) {
-    const name = String(input.name || "").trim().slice(0, 120);
+    const name = String(input.name || "")
+      .trim()
+      .slice(0, 120);
     if (!name) return "Product name is required";
     set.name = name;
   }
@@ -226,18 +267,38 @@ function normalizeInput(input: ProductInput, partial: boolean, current?: Product
   }
   if (input.compareAtPrice !== undefined) set.compareAtPrice = money(input.compareAtPrice) ?? 0;
   if (input.costPerItem !== undefined) set.costPerItem = money(input.costPerItem) ?? 0;
-  if (input.currency !== undefined) set.currency = String(input.currency || "Rs.").trim().slice(0, 8) || "Rs.";
-  if (input.description !== undefined) set.description = String(input.description || "").trim().slice(0, 2000);
-  if (input.category !== undefined) set.category = String(input.category || "").trim().slice(0, 40);
-  if (input.brand !== undefined) set.brand = String(input.brand || "").trim().slice(0, 60);
+  if (input.currency !== undefined)
+    set.currency =
+      String(input.currency || "Rs.")
+        .trim()
+        .slice(0, 8) || "Rs.";
+  if (input.description !== undefined)
+    set.description = String(input.description || "")
+      .trim()
+      .slice(0, 2000);
+  if (input.category !== undefined)
+    set.category = String(input.category || "")
+      .trim()
+      .slice(0, 40);
+  if (input.brand !== undefined)
+    set.brand = String(input.brand || "")
+      .trim()
+      .slice(0, 60);
   if (input.tags !== undefined) {
     const seen = new Set<string>();
     set.tags = (Array.isArray(input.tags) ? input.tags : [])
-      .map((t) => String(t || "").trim().slice(0, 30))
+      .map((t) =>
+        String(t || "")
+          .trim()
+          .slice(0, 30),
+      )
       .filter((t) => t && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()))
       .slice(0, MAX_TAGS);
   }
-  if (input.barcode !== undefined) set.barcode = String(input.barcode || "").trim().slice(0, 60);
+  if (input.barcode !== undefined)
+    set.barcode = String(input.barcode || "")
+      .trim()
+      .slice(0, 60);
   if (input.lowStockThreshold !== undefined) {
     const n = num(input.lowStockThreshold);
     set.lowStockThreshold = n !== null && n >= 0 ? Math.trunc(n) : DEFAULT_LOW_STOCK;
@@ -248,18 +309,36 @@ function normalizeInput(input: ProductInput, partial: boolean, current?: Product
     set.weight = w !== null && w >= 0 ? Math.round(w * 1000) / 1000 : 0;
   }
   if (input.weightUnit !== undefined) {
-    set.weightUnit = WEIGHT_UNITS.includes(input.weightUnit as WeightUnit) ? input.weightUnit : "kg";
+    set.weightUnit = WEIGHT_UNITS.includes(input.weightUnit as WeightUnit)
+      ? input.weightUnit
+      : "kg";
   }
-  if (input.seoTitle !== undefined) set.seoTitle = String(input.seoTitle || "").trim().slice(0, 70);
-  if (input.seoDescription !== undefined) set.seoDescription = String(input.seoDescription || "").trim().slice(0, 160);
-  if (input.imageUrl !== undefined) set.imageUrl = String(input.imageUrl || "").trim().slice(0, 500);
+  if (input.seoTitle !== undefined)
+    set.seoTitle = String(input.seoTitle || "")
+      .trim()
+      .slice(0, 70);
+  if (input.seoDescription !== undefined)
+    set.seoDescription = String(input.seoDescription || "")
+      .trim()
+      .slice(0, 160);
+  if (input.imageUrl !== undefined)
+    set.imageUrl = String(input.imageUrl || "")
+      .trim()
+      .slice(0, 500);
   if (input.images !== undefined) {
     set.images = (Array.isArray(input.images) ? input.images : [])
-      .map((u) => String(u || "").trim().slice(0, 500))
+      .map((u) =>
+        String(u || "")
+          .trim()
+          .slice(0, 500),
+      )
       .filter(Boolean)
       .slice(0, MAX_IMAGES);
   }
-  if (input.sku !== undefined) set.sku = String(input.sku || "").trim().slice(0, 60);
+  if (input.sku !== undefined)
+    set.sku = String(input.sku || "")
+      .trim()
+      .slice(0, 60);
   if (input.stockQty !== undefined) {
     // A blank or unparseable stock box means "not tracked" (-1), NOT zero.
     // Number(null) is 0, which would silently mark the product out of stock.
@@ -278,7 +357,12 @@ function normalizeInput(input: ProductInput, partial: boolean, current?: Product
     set.variants = buildVariants(options, basePrice, input.variants, current?.variants);
   } else if (input.variants !== undefined && current) {
     // Only per-variant numbers changed (inline edits) — rebuild from the stored options.
-    set.variants = buildVariants(current.options, (set.price as number) ?? current.price, input.variants, current.variants);
+    set.variants = buildVariants(
+      current.options,
+      (set.price as number) ?? current.price,
+      input.variants,
+      current.variants,
+    );
   }
 
   // A tracked simple product with 0 left is out of stock, full stop.
@@ -296,7 +380,9 @@ async function uniqueSlug(base: string, excludeId?: string): Promise<string> {
     const slug = n === 1 ? root : `${root}-${n}`;
     const clash = await db.collection("wa_products").findOne({
       slug,
-      ...(excludeId && ObjectId.isValid(excludeId) ? { _id: { $ne: new ObjectId(excludeId) } } : {}),
+      ...(excludeId && ObjectId.isValid(excludeId)
+        ? { _id: { $ne: new ObjectId(excludeId) } }
+        : {}),
     });
     if (!clash) return slug;
   }
@@ -312,7 +398,8 @@ export async function listProducts(activeOnly = false, opts: ListOpts = {}): Pro
   const db = await getDb();
   const filter: Record<string, unknown> = activeOnly ? { active: { $ne: false } } : {};
   if (opts.category) filter.category = opts.category;
-  const rows = await db.collection("wa_products")
+  const rows = await db
+    .collection("wa_products")
     .find(filter)
     .sort({ createdAt: -1 })
     .limit(MAX_PRODUCTS)
@@ -323,9 +410,13 @@ export async function listProducts(activeOnly = false, opts: ListOpts = {}): Pro
 /** Distinct category names (for the catalog filter + storefront nav). */
 export async function listCategories(activeOnly = false): Promise<string[]> {
   const db = await getDb();
-  const raw = await db.collection("wa_products")
+  const raw = await db
+    .collection("wa_products")
     .distinct("category", activeOnly ? { active: { $ne: false } } : {});
-  return (raw as unknown[]).map((c) => String(c || "")).filter(Boolean).sort();
+  return (raw as unknown[])
+    .map((c) => String(c || ""))
+    .filter(Boolean)
+    .sort();
 }
 
 export async function getProduct(id: string): Promise<Product | null> {
@@ -361,13 +452,32 @@ export async function createProduct(input: ProductInput): Promise<string | Produ
   const slug = await uniqueSlug(wanted);
   const now = new Date().toISOString();
   const doc = {
-    currency: "Rs.", description: "", category: "", brand: "", tags: [] as string[],
-    imageUrl: "", images: [] as string[], sku: "", barcode: "",
-    compareAtPrice: 0, costPerItem: 0, stockQty: -1, lowStockThreshold: DEFAULT_LOW_STOCK,
-    allowBackorder: false, inStock: true, weight: 0, weightUnit: "kg" as WeightUnit,
-    active: true, seoTitle: "", seoDescription: "",
-    options: [] as ProductOption[], variants: [] as ProductVariant[],
-    ...set, slug, createdAt: now, updatedAt: now,
+    currency: "Rs.",
+    description: "",
+    category: "",
+    brand: "",
+    tags: [] as string[],
+    imageUrl: "",
+    images: [] as string[],
+    sku: "",
+    barcode: "",
+    compareAtPrice: 0,
+    costPerItem: 0,
+    stockQty: -1,
+    lowStockThreshold: DEFAULT_LOW_STOCK,
+    allowBackorder: false,
+    inStock: true,
+    weight: 0,
+    weightUnit: "kg" as WeightUnit,
+    active: true,
+    seoTitle: "",
+    seoDescription: "",
+    options: [] as ProductOption[],
+    variants: [] as ProductVariant[],
+    ...set,
+    slug,
+    createdAt: now,
+    updatedAt: now,
   };
   const r = await db.collection("wa_products").insertOne(doc);
   return docToProduct({ _id: r.insertedId, ...doc });
@@ -393,10 +503,12 @@ export async function updateProduct(id: string, input: ProductInput): Promise<st
   if (Object.keys(set).length === 0) return "Nothing to update";
 
   const db = await getDb();
-  const r = await db.collection("wa_products").updateOne(
-    { _id: new ObjectId(id) },
-    { $set: { ...set, updatedAt: new Date().toISOString() } },
-  );
+  const r = await db
+    .collection("wa_products")
+    .updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { ...set, updatedAt: new Date().toISOString() } },
+    );
   if (r.matchedCount === 0) return "Product not found";
   return null;
 }
@@ -439,7 +551,9 @@ export function priceRange(p: Product): { min: number; max: number } {
 /** "Rs. 999" or "Rs. 999 – Rs. 1,499" for products whose variants differ. */
 export function displayPrice(p: Product): string {
   const { min, max } = priceRange(p);
-  return min === max ? formatPrice(min, p.currency) : `${formatPrice(min, p.currency)} – ${formatPrice(max, p.currency)}`;
+  return min === max
+    ? formatPrice(min, p.currency)
+    : `${formatPrice(min, p.currency)} – ${formatPrice(max, p.currency)}`;
 }
 
 /**
@@ -473,7 +587,11 @@ export const productPath = (p: Product) => `/p/${p.slug || p.id}`;
  * atomic update, so two simultaneous orders can never push stock negative.
  * Returns false when there wasn't enough left.
  */
-export async function reserveStock(productId: string, variantId: string | null, qty: number): Promise<boolean> {
+export async function reserveStock(
+  productId: string,
+  variantId: string | null,
+  qty: number,
+): Promise<boolean> {
   if (!ObjectId.isValid(productId) || qty <= 0) return true; // nothing to reserve
   const db = await getDb();
   const _id = new ObjectId(productId);
@@ -483,23 +601,29 @@ export async function reserveStock(productId: string, variantId: string | null, 
   const backorder = (await getProduct(productId))?.allowBackorder === true;
   if (backorder) {
     if (variantId) {
-      await db.collection("wa_products").updateOne(
-        { _id, variants: { $elemMatch: { id: variantId, stockQty: { $gte: 0 } } } },
-        { $inc: { "variants.$[v].stockQty": -qty } },
-        { arrayFilters: [{ "v.id": variantId, "v.stockQty": { $gte: 0 } }] },
-      );
+      await db
+        .collection("wa_products")
+        .updateOne(
+          { _id, variants: { $elemMatch: { id: variantId, stockQty: { $gte: 0 } } } },
+          { $inc: { "variants.$[v].stockQty": -qty } },
+          { arrayFilters: [{ "v.id": variantId, "v.stockQty": { $gte: 0 } }] },
+        );
     } else {
-      await db.collection("wa_products").updateOne({ _id, stockQty: { $gte: 0 } }, { $inc: { stockQty: -qty } });
+      await db
+        .collection("wa_products")
+        .updateOne({ _id, stockQty: { $gte: 0 } }, { $inc: { stockQty: -qty } });
     }
     return true;
   }
 
   if (variantId) {
-    const r = await db.collection("wa_products").updateOne(
-      { _id, variants: { $elemMatch: { id: variantId, stockQty: { $gte: qty } } } },
-      { $inc: { "variants.$[v].stockQty": -qty } },
-      { arrayFilters: [{ "v.id": variantId, "v.stockQty": { $gte: qty } }] },
-    );
+    const r = await db
+      .collection("wa_products")
+      .updateOne(
+        { _id, variants: { $elemMatch: { id: variantId, stockQty: { $gte: qty } } } },
+        { $inc: { "variants.$[v].stockQty": -qty } },
+        { arrayFilters: [{ "v.id": variantId, "v.stockQty": { $gte: qty } }] },
+      );
     if (r.matchedCount === 0) {
       // Either untracked (stockQty -1 → nothing to reserve) or genuinely short.
       const p = await getProduct(productId);
@@ -510,10 +634,9 @@ export async function reserveStock(productId: string, variantId: string | null, 
     return true;
   }
 
-  const r = await db.collection("wa_products").updateOne(
-    { _id, stockQty: { $gte: qty } },
-    { $inc: { stockQty: -qty } },
-  );
+  const r = await db
+    .collection("wa_products")
+    .updateOne({ _id, stockQty: { $gte: qty } }, { $inc: { stockQty: -qty } });
   if (r.matchedCount === 0) {
     const p = await getProduct(productId);
     return !!p && p.stockQty < 0;
@@ -526,22 +649,30 @@ export async function reserveStock(productId: string, variantId: string | null, 
  * Give stock back — a canceled order returns its items to the shelf. Only
  * touches tracked stock, and re-enables anything that was auto-marked sold out.
  */
-export async function releaseStock(productId: string, variantId: string | null, qty: number): Promise<void> {
+export async function releaseStock(
+  productId: string,
+  variantId: string | null,
+  qty: number,
+): Promise<void> {
   if (!ObjectId.isValid(productId) || qty <= 0) return;
   const db = await getDb();
   const _id = new ObjectId(productId);
 
   if (variantId) {
-    await db.collection("wa_products").updateOne(
-      { _id, variants: { $elemMatch: { id: variantId, stockQty: { $gte: 0 } } } },
-      { $inc: { "variants.$[v].stockQty": qty }, $set: { "variants.$[v].inStock": true } },
-      { arrayFilters: [{ "v.id": variantId, "v.stockQty": { $gte: 0 } }] },
-    );
+    await db
+      .collection("wa_products")
+      .updateOne(
+        { _id, variants: { $elemMatch: { id: variantId, stockQty: { $gte: 0 } } } },
+        { $inc: { "variants.$[v].stockQty": qty }, $set: { "variants.$[v].inStock": true } },
+        { arrayFilters: [{ "v.id": variantId, "v.stockQty": { $gte: 0 } }] },
+      );
   } else {
-    await db.collection("wa_products").updateOne(
-      { _id, stockQty: { $gte: 0 } },
-      { $inc: { stockQty: qty }, $set: { inStock: true } },
-    );
+    await db
+      .collection("wa_products")
+      .updateOne(
+        { _id, stockQty: { $gte: 0 } },
+        { $inc: { stockQty: qty }, $set: { inStock: true } },
+      );
   }
 }
 
@@ -553,15 +684,20 @@ async function syncStockFlags(productId: string): Promise<void> {
   const set: Record<string, unknown> = {};
 
   if (hasOptions(p)) {
-    const variants = p.variants.map((v) => ({ ...v, inStock: v.stockQty === 0 ? false : v.inStock }));
+    const variants = p.variants.map((v) => ({
+      ...v,
+      inStock: v.stockQty === 0 ? false : v.inStock,
+    }));
     set.variants = variants;
     if (!variants.some((v) => v.inStock)) set.inStock = false;
   } else if (p.stockQty === 0) {
     set.inStock = false;
   }
   if (Object.keys(set).length === 0) return;
-  await db.collection("wa_products").updateOne(
-    { _id: new ObjectId(productId) },
-    { $set: { ...set, updatedAt: new Date().toISOString() } },
-  );
+  await db
+    .collection("wa_products")
+    .updateOne(
+      { _id: new ObjectId(productId) },
+      { $set: { ...set, updatedAt: new Date().toISOString() } },
+    );
 }

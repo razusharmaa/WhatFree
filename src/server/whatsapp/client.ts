@@ -15,7 +15,10 @@ export async function getWaCreds() {
  * Shared by the AI auto-reply pipeline (webhook.ts) and scheduled single
  * messages (server/whatsapp/scheduled.ts) — one send path, one place to fix.
  */
-export async function sendPlainText(to: string, body: string): Promise<{ ok: boolean; wamid: string; error: string }> {
+export async function sendPlainText(
+  to: string,
+  body: string,
+): Promise<{ ok: boolean; wamid: string; error: string }> {
   const { token, graphUrl } = await getWaCreds();
   const res = await fetch(graphUrl, {
     method: "POST",

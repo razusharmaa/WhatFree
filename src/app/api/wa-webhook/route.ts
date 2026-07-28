@@ -3,7 +3,11 @@
 // pipeline itself lives in @/server/whatsapp/webhook.
 import { NextResponse, after } from "next/server";
 import {
-  verifyWebhookChallenge, verifyWebhookSignature, parseWebhookBody, applyStatusEvents, handleInboundMessage,
+  verifyWebhookChallenge,
+  verifyWebhookSignature,
+  parseWebhookBody,
+  applyStatusEvents,
+  handleInboundMessage,
 } from "@/server/whatsapp/webhook";
 
 export const maxDuration = 60;
@@ -23,7 +27,11 @@ export async function POST(req: Request) {
     return new Response("invalid signature", { status: 403 });
   }
   let body: { entry?: unknown[] } | null = null;
-  try { body = JSON.parse(raw); } catch { body = null; }
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    body = null;
+  }
   if (!body?.entry) return NextResponse.json({ ok: true });
 
   const { statuses, inbound } = parseWebhookBody(body);
@@ -36,7 +44,11 @@ export async function POST(req: Request) {
   if (inbound.length) {
     after(async () => {
       for (const { msg, name } of inbound) {
-        try { await handleInboundMessage(msg, name); } catch { /* one bad message must not kill the batch */ }
+        try {
+          await handleInboundMessage(msg, name);
+        } catch {
+          /* one bad message must not kill the batch */
+        }
       }
     });
   }

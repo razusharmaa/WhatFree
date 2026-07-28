@@ -11,7 +11,12 @@ export const dynamic = "force-dynamic";
 const PAGE_SIZE = 50;
 
 type CldResource = {
-  public_id: string; secure_url: string; bytes: number; created_at: string; width: number; height: number;
+  public_id: string;
+  secure_url: string;
+  bytes: number;
+  created_at: string;
+  width: number;
+  height: number;
 };
 
 function folderOf(publicId: string) {
@@ -61,33 +66,53 @@ async function readUsage() {
  * Look up the chat (contact + direction) for just this page's image URLs.
  * Targeted by the ~50 URLs in the page, so it never scans the whole collection.
  */
-async function contactsForUrls(urls: string[]): Promise<Map<string, { phone: string; name: string; direction: string }>> {
+async function contactsForUrls(
+  urls: string[],
+): Promise<Map<string, { phone: string; name: string; direction: string }>> {
   const map = new Map<string, { phone: string; name: string; direction: string }>();
   if (!urls.length) return map;
   const db = await getDb();
-  const rows = await db.collection("wachats")
-    .find({ imageUrl: { $in: urls } }, { projection: { imageUrl: 1, phone: 1, name: 1, direction: 1 } })
+  const rows = await db
+    .collection("wachats")
+    .find(
+      { imageUrl: { $in: urls } },
+      { projection: { imageUrl: 1, phone: 1, name: 1, direction: 1 } },
+    )
     .toArray();
   const phones = [...new Set(rows.map((r) => r.phone).filter(Boolean))] as string[];
 
   const [names, custom] = await Promise.all([
     phones.length
-      ? db.collection("wachats").aggregate([
-          { $match: { phone: { $in: phones }, direction: "in", name: { $ne: "" } } },
-          { $group: { _id: "$phone", name: { $last: "$name" } } },
-        ]).toArray()
+      ? db
+          .collection("wachats")
+          .aggregate([
+            { $match: { phone: { $in: phones }, direction: "in", name: { $ne: "" } } },
+            { $group: { _id: "$phone", name: { $last: "$name" } } },
+          ])
+          .toArray()
       : Promise.resolve([]),
     phones.length
-      ? db.collection("wa_settings").find({ phone: { $in: phones }, customName: { $exists: true, $ne: "" } }).project({ phone: 1, customName: 1 }).toArray()
+      ? db
+          .collection("wa_settings")
+          .find({ phone: { $in: phones }, customName: { $exists: true, $ne: "" } })
+          .project({ phone: 1, customName: 1 })
+          .toArray()
       : Promise.resolve([]),
   ]);
-  const nameByPhone = new Map<string, string>((names as { _id: string; name: string }[]).map((n) => [n._id, n.name]));
-  for (const c of custom as { phone: string; customName: string }[]) nameByPhone.set(c.phone, c.customName);
+  const nameByPhone = new Map<string, string>(
+    (names as { _id: string; name: string }[]).map((n) => [n._id, n.name]),
+  );
+  for (const c of custom as { phone: string; customName: string }[])
+    nameByPhone.set(c.phone, c.customName);
 
   for (const r of rows) {
     if (!r.imageUrl || map.has(r.imageUrl)) continue;
     const phone = (r.phone as string) || "";
-    map.set(r.imageUrl, { phone, name: nameByPhone.get(phone) || (r.name as string) || "", direction: (r.direction as string) || "" });
+    map.set(r.imageUrl, {
+      phone,
+      name: nameByPhone.get(phone) || (r.name as string) || "",
+      direction: (r.direction as string) || "",
+    });
   }
   return map;
 }
@@ -104,32 +129,51 @@ export async function GET(req: Request) {
   const [field, dir] = sortOf(sort);
 
   let images: {
-    publicId: string; url: string; bytes: number; createdAt: string; width: number; height: number;
-    group: string; phone: string; name: string; direction: string;
+    publicId: string;
+    url: string;
+    bytes: number;
+    createdAt: string;
+    width: number;
+    height: number;
+    group: string;
+    phone: string;
+    name: string;
+    direction: string;
   }[] = [];
   let nextCursor: string | null = null;
   let total: number | null = null;
 
   try {
     const cld = await getCloudinary();
-    let q = cld.search.expression(folderExpr(group, type)).sort_by(field, dir).max_results(PAGE_SIZE);
+    let q = cld.search
+      .expression(folderExpr(group, type))
+      .sort_by(field, dir)
+      .max_results(PAGE_SIZE);
     if (cursor) q = q.next_cursor(cursor);
     const res = await q.execute();
 
-    const resources = ((res.resources || []) as CldResource[]).filter((r) => folderOf(r.public_id) === group);
+    const resources = ((res.resources || []) as CldResource[]).filter(
+      (r) => folderOf(r.public_id) === group,
+    );
     nextCursor = (res.next_cursor as string) || null;
     total = typeof res.total_count === "number" ? res.total_count : null;
 
-    const contacts = group === "chat"
-      ? await contactsForUrls(resources.map((r) => r.secure_url))
-      : new Map();
+    const contacts =
+      group === "chat" ? await contactsForUrls(resources.map((r) => r.secure_url)) : new Map();
 
     images = resources.map((r) => {
       const c = contacts.get(r.secure_url);
       return {
-        publicId: r.public_id, url: r.secure_url, bytes: r.bytes,
-        createdAt: r.created_at, width: r.width, height: r.height, group: folderOf(r.public_id),
-        phone: c?.phone || "", name: c?.name || "", direction: c?.direction || "",
+        publicId: r.public_id,
+        url: r.secure_url,
+        bytes: r.bytes,
+        createdAt: r.created_at,
+        width: r.width,
+        height: r.height,
+        group: folderOf(r.public_id),
+        phone: c?.phone || "",
+        name: c?.name || "",
+        direction: c?.direction || "",
       };
     });
   } catch {

@@ -21,14 +21,19 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
   if (limited) return limited;
 
   const { phone } = await ctx.params;
-  if (phone.replace(/[^\d]/g, "").length < 8) return NextResponse.json({ error: "invalid number" }, { status: 400 });
+  if (phone.replace(/[^\d]/g, "").length < 8)
+    return NextResponse.json({ error: "invalid number" }, { status: 400 });
 
   const form = await req.formData();
   const file = form.get("file");
   const kind = form.get("kind") === "audio" ? "audio" : "document";
-  if (!(file instanceof File)) return NextResponse.json({ error: "file required" }, { status: 400 });
+  if (!(file instanceof File))
+    return NextResponse.json({ error: "file required" }, { status: 400 });
   if (file.size > LIMITS[kind]) {
-    return NextResponse.json({ error: `File too large (max ${LIMITS[kind] / 1024 / 1024}MB for ${kind})` }, { status: 400 });
+    return NextResponse.json(
+      { error: `File too large (max ${LIMITS[kind] / 1024 / 1024}MB for ${kind})` },
+      { status: 400 },
+    );
   }
   if (kind === "audio" && !file.type.startsWith("audio/")) {
     return NextResponse.json({ error: "Pick an audio file" }, { status: 400 });
@@ -58,7 +63,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
   const payload =
     kind === "audio"
       ? { messaging_product: "whatsapp", to: phone, type: "audio", audio: { id: mediaId } }
-      : { messaging_product: "whatsapp", to: phone, type: "document", document: { id: mediaId, filename: file.name } };
+      : {
+          messaging_product: "whatsapp",
+          to: phone,
+          type: "document",
+          document: { id: mediaId, filename: file.name },
+        };
   const { graphUrl } = await getWaCreds();
   const waRes = await fetch(graphUrl, {
     method: "POST",
@@ -78,11 +88,19 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
   // 3. Log the tiny metadata row (the bytes live on Meta's servers).
   const db = await getDb();
   await db.collection("wachats").insertOne({
-    phone, name: "", direction: "out", by: "admin", type: kind,
-    mediaId, imageUrl: "",
-    filename: file.name, fileSize: file.size,
+    phone,
+    name: "",
+    direction: "out",
+    by: "admin",
+    type: kind,
+    mediaId,
+    imageUrl: "",
+    filename: file.name,
+    fileSize: file.size,
     text: kind === "audio" ? "🎵 Audio" : `📄 ${file.name}`,
-    wamid: data?.messages?.[0]?.id || "", status: "sent", statusRank: 1,
+    wamid: data?.messages?.[0]?.id || "",
+    status: "sent",
+    statusRank: 1,
     createdAt: new Date().toISOString(),
   });
 

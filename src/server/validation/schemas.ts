@@ -1,5 +1,14 @@
 import { z } from "zod";
-import { zPhone, zObjectId, zIsoDate, zRole, zText, zPage, zPer, zHttpUrl } from "@/server/validation/http";
+import {
+  zPhone,
+  zObjectId,
+  zIsoDate,
+  zRole,
+  zText,
+  zPage,
+  zPer,
+  zHttpUrl,
+} from "@/server/validation/http";
 
 // ---------------------------------------------------------------------------
 // Request schemas, grouped by the route that uses them.
@@ -70,7 +79,9 @@ export const CreateCampaignBody = z.object({
   varMode: z.enum(["none", "name", "custom"]).optional(),
   varText: zText(200).optional(),
   // "all" | "label:<id>" | an explicit list of numbers
-  recipients: z.union([z.literal("all"), z.string().max(200), z.array(z.string()).max(5000)]).optional(),
+  recipients: z
+    .union([z.literal("all"), z.string().max(200), z.array(z.string()).max(5000)])
+    .optional(),
   scheduledAt: zIsoDate.optional(),
 });
 

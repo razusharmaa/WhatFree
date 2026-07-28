@@ -7,13 +7,40 @@
 // Owns only its own file-input ref; all other state comes from the shell.
 import * as React from "react";
 import {
-  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { ImageIcon, Zap, Reply, X, Loader2, Send, StickyNote, Plus, FileText, Headphones, Mic, Trash2, Sparkles, Languages, Wand2, Clock, Package, CalendarClock } from "lucide-react";
+import {
+  ImageIcon,
+  Zap,
+  Reply,
+  X,
+  Loader2,
+  Send,
+  StickyNote,
+  Plus,
+  FileText,
+  Headphones,
+  Mic,
+  Trash2,
+  Sparkles,
+  Languages,
+  Wand2,
+  Clock,
+  Package,
+  CalendarClock,
+} from "lucide-react";
 import { blobToMp3 } from "@/lib/audio";
 import type { Msg, Tpl } from "@/components/inbox/types";
 
@@ -21,11 +48,34 @@ import type { Msg, Tpl } from "@/components/inbox/types";
 const DOC_ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.rar";
 
 export function Composer({
-  draft, onDraft, onSend, sending, blocked, aiEnabled,
-  noteMode, onToggleNoteMode, onSendNote, onTyped,
-  replyTo, onCancelReply, slashActive, slashMatches, onPickTemplate, onPickImage,
-  onPickDocument, onPickAudio, copilotEnabled, translateEnabled, translateLanguage, aiBusy, onSuggest, onRewrite,
-  scheduledCount, onOpenSchedule, onOpenProducts, onSendBooking,
+  draft,
+  onDraft,
+  onSend,
+  sending,
+  blocked,
+  aiEnabled,
+  noteMode,
+  onToggleNoteMode,
+  onSendNote,
+  onTyped,
+  replyTo,
+  onCancelReply,
+  slashActive,
+  slashMatches,
+  onPickTemplate,
+  onPickImage,
+  onPickDocument,
+  onPickAudio,
+  copilotEnabled,
+  translateEnabled,
+  translateLanguage,
+  aiBusy,
+  onSuggest,
+  onRewrite,
+  scheduledCount,
+  onOpenSchedule,
+  onOpenProducts,
+  onSendBooking,
 }: {
   draft: string;
   onDraft: (v: string) => void;
@@ -91,27 +141,43 @@ export function Composer({
   const [rec, setRec] = React.useState(false);
   const [recSecs, setRecSecs] = React.useState(0);
   const recRef = React.useRef<{
-    mr: MediaRecorder | null; chunks: Blob[];
+    mr: MediaRecorder | null;
+    chunks: Blob[];
     timer: ReturnType<typeof setInterval> | null;
-    stream: MediaStream | null; discard: boolean;
+    stream: MediaStream | null;
+    discard: boolean;
   }>({ mr: null, chunks: [], timer: null, stream: null, discard: false });
 
   const pickRecMime = () => {
-    const candidates = ["audio/mp4", "audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/webm"];
-    return candidates.find((m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)) || "";
+    const candidates = [
+      "audio/mp4",
+      "audio/ogg;codecs=opus",
+      "audio/webm;codecs=opus",
+      "audio/webm",
+    ];
+    return (
+      candidates.find(
+        (m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m),
+      ) || ""
+    );
   };
 
   // Mic problems open a proper dialog (not a toast) with the exact fix + retry.
   const [micHelp, setMicHelp] = React.useState<"" | "denied" | "nodevice" | "unsupported">("");
 
   const startRec = async () => {
-    if (!navigator.mediaDevices?.getUserMedia) { setMicHelp("unsupported"); return; }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setMicHelp("unsupported");
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mime = pickRecMime();
       const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
       recRef.current = { mr, chunks: [], timer: null, stream, discard: false };
-      mr.ondataavailable = (e) => { if (e.data.size > 0) recRef.current.chunks.push(e.data); };
+      mr.ondataavailable = (e) => {
+        if (e.data.size > 0) recRef.current.chunks.push(e.data);
+      };
       mr.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         if (recRef.current.timer) clearInterval(recRef.current.timer);
@@ -137,7 +203,9 @@ export function Composer({
       recRef.current.timer = setInterval(() => setRecSecs((s) => s + 1), 1000);
     } catch (e) {
       const name = (e as DOMException)?.name || "";
-      setMicHelp(name === "NotFoundError" || name === "OverconstrainedError" ? "nodevice" : "denied");
+      setMicHelp(
+        name === "NotFoundError" || name === "OverconstrainedError" ? "nodevice" : "denied",
+      );
     }
   };
   const stopRec = (discard: boolean) => {
@@ -145,17 +213,22 @@ export function Composer({
     recRef.current.mr?.stop();
   };
   // Never leave the mic running if the component unmounts mid-recording.
-  React.useEffect(() => () => {
-    recRef.current.discard = true;
-    recRef.current.mr?.stop();
-    recRef.current.stream?.getTracks().forEach((t) => t.stop());
-    if (recRef.current.timer) clearInterval(recRef.current.timer);
-  }, []);
+  React.useEffect(
+    () => () => {
+      recRef.current.discard = true;
+      recRef.current.mr?.stop();
+      recRef.current.stream?.getTracks().forEach((t) => t.stop());
+      if (recRef.current.timer) clearInterval(recRef.current.timer);
+    },
+    [],
+  );
 
   const recClock = `${String(Math.floor(recSecs / 60)).padStart(1, "0")}:${String(recSecs % 60).padStart(2, "0")}`;
 
   return (
-    <footer className={`relative shrink-0 border-t p-2 transition-colors md:p-3 ${noteMode ? "border-amber-300/60 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-950/30" : "bg-[#f0f2f5] dark:border-[#222d34] dark:bg-[#202c33]"}`}>
+    <footer
+      className={`relative shrink-0 border-t p-2 transition-colors md:p-3 ${noteMode ? "border-amber-300/60 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-950/30" : "bg-[#f0f2f5] dark:border-[#222d34] dark:bg-[#202c33]"}`}
+    >
       {/* "/" template quick-pick (never in note mode — notes are free text).
           A floating card above the bar: image thumbnails, title + shortcut chip,
           message preview. Full-width on phones, comfortable fixed width on desktop. */}
@@ -174,7 +247,12 @@ export function Composer({
               >
                 {t.type === "image" && t.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={t.imageUrl} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" loading="lazy" />
+                  <img
+                    src={t.imageUrl}
+                    alt=""
+                    className="h-11 w-11 shrink-0 rounded-lg object-cover"
+                    loading="lazy"
+                  />
                 ) : (
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#00a884]/12">
                     <Zap className="h-5 w-5 text-[#00a884]" />
@@ -188,7 +266,9 @@ export function Composer({
                     </span>
                   </span>
                   {t.text && (
-                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">{t.text}</span>
+                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                      {t.text}
+                    </span>
                   )}
                 </span>
                 <Send className="h-4 w-4 shrink-0 text-muted-foreground/40" />
@@ -200,18 +280,32 @@ export function Composer({
       {replyTo && !noteMode && (
         <div className="mb-2 flex items-center gap-2 rounded-lg border-l-4 border-[#00a884] bg-white px-3 py-1.5 text-xs dark:bg-[#2a3942]">
           <Reply className="h-3.5 w-3.5 shrink-0 text-[#00a884]" />
-          <span className="min-w-0 flex-1 truncate text-muted-foreground">Replying to: {replyTo.text || "📷 Photo"}</span>
-          <button onClick={onCancelReply} className="rounded-full p-1 hover:bg-black/5 dark:hover:bg-white/10" aria-label="Cancel reply">
+          <span className="min-w-0 flex-1 truncate text-muted-foreground">
+            Replying to: {replyTo.text || "📷 Photo"}
+          </span>
+          <button
+            onClick={onCancelReply}
+            className="rounded-full p-1 hover:bg-black/5 dark:hover:bg-white/10"
+            aria-label="Cancel reply"
+          >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
       )}
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={picked(onPickImage)} />
-      <input ref={docRef} type="file" accept={DOC_ACCEPT} hidden onChange={picked(onPickDocument)} />
+      <input
+        ref={docRef}
+        type="file"
+        accept={DOC_ACCEPT}
+        hidden
+        onChange={picked(onPickDocument)}
+      />
       <input ref={audioRef} type="file" accept="audio/*" hidden onChange={picked(onPickAudio)} />
 
       {/* One flat WhatsApp-Web-style bar: icons + growing textarea + send, all inside. */}
-      <div className={`flex items-end gap-0.5 rounded-3xl px-1.5 py-1 ${noteMode ? "bg-amber-100/70 dark:bg-amber-900/30" : "bg-white dark:bg-[#2a3942]"}`}>
+      <div
+        className={`flex items-end gap-0.5 rounded-3xl px-1.5 py-1 ${noteMode ? "bg-amber-100/70 dark:bg-amber-900/30" : "bg-white dark:bg-[#2a3942]"}`}
+      >
         {rec ? (
           /* Recording a voice note: discard · pulsing timer · stop-and-send */
           <div className="flex h-11 flex-1 items-center gap-3 px-1">
@@ -238,182 +332,239 @@ export function Composer({
             </button>
           </div>
         ) : (
-        <>
-        {/* "+" attach menu (hidden in note mode) */}
-        {!noteMode && (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              disabled={sending || blocked}
-              aria-label="Attach"
-              title="Attach"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-black/5 disabled:opacity-40 data-open:rotate-45 data-open:bg-black/5 dark:hover:bg-white/10 dark:data-open:bg-white/10"
-            >
-              <Plus className="h-[22px] w-[22px] transition-transform" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" side="top" sideOffset={12} className="min-w-52 p-1.5">
-              <DropdownMenuItem onClick={() => docRef.current?.click()} className="gap-3 py-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-violet-500/15">
-                  <FileText className="h-4 w-4 text-violet-500" />
-                </span>
-                Document
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => fileRef.current?.click()} className="gap-3 py-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-500/15">
-                  <ImageIcon className="h-4 w-4 text-blue-500" />
-                </span>
-                Photos
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => audioRef.current?.click()} className="gap-3 py-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-orange-500/15">
-                  <Headphones className="h-4 w-4 text-orange-500" />
-                </span>
-                Audio
-              </DropdownMenuItem>
-              {onOpenProducts && (
-                <DropdownMenuItem onClick={onOpenProducts} className="gap-3 py-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#00a884]/15">
-                    <Package className="h-4 w-4 text-[#00a884]" />
-                  </span>
-                  Product
-                </DropdownMenuItem>
-              )}
-              {onSendBooking && (
-                <DropdownMenuItem onClick={onSendBooking} className="gap-3 py-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-500/15">
-                    <CalendarClock className="h-4 w-4 text-blue-500" />
-                  </span>
-                  Booking
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-        {/* Private-note toggle (#4). While active it becomes an explicit ✕ cancel. */}
-        <button
-          onClick={onToggleNoteMode}
-          disabled={sending}
-          title={noteMode ? "Cancel note (Esc)" : "Write a private note (team only)"}
-          aria-label={noteMode ? "Cancel note" : "Write a private note"}
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition disabled:opacity-40 ${noteMode ? "text-amber-600 hover:bg-amber-500/15 dark:text-amber-400" : "text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10"}`}
-        >
-          {noteMode ? <X className="h-5 w-5" /> : <StickyNote className="h-5 w-5" />}
-        </button>
-        {/* AI menu (Service E) — only rendered when at least one AI feature is
-            switched on in Admin → AI provider. Suggest works with an empty
-            draft (drafts FROM the conversation); rewrite needs existing text. */}
-        {!noteMode && (copilotEnabled || translateEnabled) && (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              disabled={sending || aiBusy || blocked}
-              aria-label="AI assist"
-              title="AI assist"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-black/5 disabled:opacity-40 dark:hover:bg-white/10"
-            >
-              {aiBusy ? <Loader2 className="h-4.5 w-4.5 animate-spin" /> : <Sparkles className="h-4.5 w-4.5" />}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" side="top" sideOffset={12} className="min-w-56 p-1.5">
-              {copilotEnabled && (
-                <DropdownMenuItem onClick={onSuggest} className="gap-3 py-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#00a884]/15">
-                    <Wand2 className="h-4 w-4 text-[#00a884]" />
-                  </span>
-                  Suggest a reply
-                </DropdownMenuItem>
-              )}
-              {translateEnabled && (
-                <>
-                  <DropdownMenuItem onClick={() => onRewrite("translate_en")} disabled={!draft.trim()} className="gap-3 py-2">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-500/15">
-                      <Languages className="h-4 w-4 text-blue-500" />
+          <>
+            {/* "+" attach menu (hidden in note mode) */}
+            {!noteMode && (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  disabled={sending || blocked}
+                  aria-label="Attach"
+                  title="Attach"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-black/5 disabled:opacity-40 data-open:rotate-45 data-open:bg-black/5 dark:hover:bg-white/10 dark:data-open:bg-white/10"
+                >
+                  <Plus className="h-[22px] w-[22px] transition-transform" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="start"
+                  side="top"
+                  sideOffset={12}
+                  className="min-w-52 p-1.5"
+                >
+                  <DropdownMenuItem onClick={() => docRef.current?.click()} className="gap-3 py-2">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-violet-500/15">
+                      <FileText className="h-4 w-4 text-violet-500" />
                     </span>
-                    Translate to English
+                    Document
                   </DropdownMenuItem>
-                  {/* Only when the operator has named a second language. */}
-                  {!!translateLanguage && (
-                    <DropdownMenuItem onClick={() => onRewrite("translate_local")} disabled={!draft.trim()} className="gap-3 py-2">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-500/15">
-                        <Languages className="h-4 w-4 text-blue-500" />
+                  <DropdownMenuItem onClick={() => fileRef.current?.click()} className="gap-3 py-2">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-500/15">
+                      <ImageIcon className="h-4 w-4 text-blue-500" />
+                    </span>
+                    Photos
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => audioRef.current?.click()}
+                    className="gap-3 py-2"
+                  >
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-orange-500/15">
+                      <Headphones className="h-4 w-4 text-orange-500" />
+                    </span>
+                    Audio
+                  </DropdownMenuItem>
+                  {onOpenProducts && (
+                    <DropdownMenuItem onClick={onOpenProducts} className="gap-3 py-2">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#00a884]/15">
+                        <Package className="h-4 w-4 text-[#00a884]" />
                       </span>
-                      Translate to {translateLanguage}
+                      Product
                     </DropdownMenuItem>
                   )}
-                  <DropdownMenuItem onClick={() => onRewrite("formal")} disabled={!draft.trim()} className="gap-3 py-2">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-violet-500/15">
-                      <Wand2 className="h-4 w-4 text-violet-500" />
-                    </span>
-                    Make it formal
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onRewrite("fix")} disabled={!draft.trim()} className="gap-3 py-2">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-violet-500/15">
-                      <Wand2 className="h-4 w-4 text-violet-500" />
-                    </span>
-                    Fix grammar
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-        {/* Schedule a message for later (#40) — badge shows how many are waiting. */}
-        {!noteMode && (
-          <button
-            onClick={onOpenSchedule}
-            disabled={blocked}
-            title={scheduledCount > 0 ? `${scheduledCount} scheduled message${scheduledCount === 1 ? "" : "s"}` : "Schedule a message"}
-            aria-label="Schedule a message"
-            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-black/5 disabled:opacity-40 dark:hover:bg-white/10"
-          >
-            <Clock className="h-4.5 w-4.5" />
-            {scheduledCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#00a884] px-1 text-[9px] font-bold text-white">
-                {scheduledCount}
-              </span>
+                  {onSendBooking && (
+                    <DropdownMenuItem onClick={onSendBooking} className="gap-3 py-2">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-500/15">
+                        <CalendarClock className="h-4 w-4 text-blue-500" />
+                      </span>
+                      Booking
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
-          </button>
-        )}
-        {/* Auto-growing textarea: Enter sends, Shift+Enter makes a new line. */}
-        <textarea
-          ref={taRef}
-          rows={1}
-          placeholder={noteMode ? "Private note — team only" : blocked ? "Contact blocked" : "Type a message"}
-          value={draft}
-          disabled={blocked && !noteMode}
-          onChange={(e) => { onDraft(e.target.value); onTyped(); }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && (noteMode || !slashActive)) {
-              e.preventDefault();
-              submit();
-            }
-            if (e.key === "Escape" && noteMode) onToggleNoteMode(); // quick exit
-          }}
-          className="max-h-[168px] min-w-0 flex-1 resize-none self-center overflow-y-auto border-0 bg-transparent px-2 py-2.5 text-[15px] leading-[1.4] outline-none placeholder:text-muted-foreground disabled:opacity-60"
-        />
-        {/* Empty + normal mode → mic (record a voice note); otherwise → send. */}
-        {!noteMode && !draft.trim() && !blocked && !sending ? (
-          <button
-            onClick={startRec}
-            aria-label="Record voice note"
-            title="Record a voice note"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-black/5 dark:hover:bg-white/10"
-          >
-            <Mic className="h-5 w-5" />
-          </button>
-        ) : (
-          <button
-            onClick={submit}
-            disabled={sending || !draft.trim() || (blocked && !noteMode)}
-            aria-label={noteMode ? "Save note" : "Send"}
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition disabled:opacity-40 ${noteMode ? "bg-amber-500 hover:bg-amber-600" : "bg-[#00a884] hover:bg-[#008f72]"}`}
-          >
-            {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : noteMode ? <StickyNote className="h-5 w-5" /> : <Send className="h-5 w-5" />}
-          </button>
-        )}
-        </>
+            {/* Private-note toggle (#4). While active it becomes an explicit ✕ cancel. */}
+            <button
+              onClick={onToggleNoteMode}
+              disabled={sending}
+              title={noteMode ? "Cancel note (Esc)" : "Write a private note (team only)"}
+              aria-label={noteMode ? "Cancel note" : "Write a private note"}
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition disabled:opacity-40 ${noteMode ? "text-amber-600 hover:bg-amber-500/15 dark:text-amber-400" : "text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10"}`}
+            >
+              {noteMode ? <X className="h-5 w-5" /> : <StickyNote className="h-5 w-5" />}
+            </button>
+            {/* AI menu (Service E) — only rendered when at least one AI feature is
+            switched on in Admin → AI provider. Suggest works with an empty
+            draft (drafts FROM the conversation); rewrite needs existing text. */}
+            {!noteMode && (copilotEnabled || translateEnabled) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  disabled={sending || aiBusy || blocked}
+                  aria-label="AI assist"
+                  title="AI assist"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-black/5 disabled:opacity-40 dark:hover:bg-white/10"
+                >
+                  {aiBusy ? (
+                    <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-4.5 w-4.5" />
+                  )}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="start"
+                  side="top"
+                  sideOffset={12}
+                  className="min-w-56 p-1.5"
+                >
+                  {copilotEnabled && (
+                    <DropdownMenuItem onClick={onSuggest} className="gap-3 py-2">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#00a884]/15">
+                        <Wand2 className="h-4 w-4 text-[#00a884]" />
+                      </span>
+                      Suggest a reply
+                    </DropdownMenuItem>
+                  )}
+                  {translateEnabled && (
+                    <>
+                      <DropdownMenuItem
+                        onClick={() => onRewrite("translate_en")}
+                        disabled={!draft.trim()}
+                        className="gap-3 py-2"
+                      >
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-500/15">
+                          <Languages className="h-4 w-4 text-blue-500" />
+                        </span>
+                        Translate to English
+                      </DropdownMenuItem>
+                      {/* Only when the operator has named a second language. */}
+                      {!!translateLanguage && (
+                        <DropdownMenuItem
+                          onClick={() => onRewrite("translate_local")}
+                          disabled={!draft.trim()}
+                          className="gap-3 py-2"
+                        >
+                          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-500/15">
+                            <Languages className="h-4 w-4 text-blue-500" />
+                          </span>
+                          Translate to {translateLanguage}
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuItem
+                        onClick={() => onRewrite("formal")}
+                        disabled={!draft.trim()}
+                        className="gap-3 py-2"
+                      >
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-violet-500/15">
+                          <Wand2 className="h-4 w-4 text-violet-500" />
+                        </span>
+                        Make it formal
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => onRewrite("fix")}
+                        disabled={!draft.trim()}
+                        className="gap-3 py-2"
+                      >
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-violet-500/15">
+                          <Wand2 className="h-4 w-4 text-violet-500" />
+                        </span>
+                        Fix grammar
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            {/* Schedule a message for later (#40) — badge shows how many are waiting. */}
+            {!noteMode && (
+              <button
+                onClick={onOpenSchedule}
+                disabled={blocked}
+                title={
+                  scheduledCount > 0
+                    ? `${scheduledCount} scheduled message${scheduledCount === 1 ? "" : "s"}`
+                    : "Schedule a message"
+                }
+                aria-label="Schedule a message"
+                className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-black/5 disabled:opacity-40 dark:hover:bg-white/10"
+              >
+                <Clock className="h-4.5 w-4.5" />
+                {scheduledCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#00a884] px-1 text-[9px] font-bold text-white">
+                    {scheduledCount}
+                  </span>
+                )}
+              </button>
+            )}
+            {/* Auto-growing textarea: Enter sends, Shift+Enter makes a new line. */}
+            <textarea
+              ref={taRef}
+              rows={1}
+              placeholder={
+                noteMode
+                  ? "Private note — team only"
+                  : blocked
+                    ? "Contact blocked"
+                    : "Type a message"
+              }
+              value={draft}
+              disabled={blocked && !noteMode}
+              onChange={(e) => {
+                onDraft(e.target.value);
+                onTyped();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && (noteMode || !slashActive)) {
+                  e.preventDefault();
+                  submit();
+                }
+                if (e.key === "Escape" && noteMode) onToggleNoteMode(); // quick exit
+              }}
+              className="max-h-[168px] min-w-0 flex-1 resize-none self-center overflow-y-auto border-0 bg-transparent px-2 py-2.5 text-[15px] leading-[1.4] outline-none placeholder:text-muted-foreground disabled:opacity-60"
+            />
+            {/* Empty + normal mode → mic (record a voice note); otherwise → send. */}
+            {!noteMode && !draft.trim() && !blocked && !sending ? (
+              <button
+                onClick={startRec}
+                aria-label="Record voice note"
+                title="Record a voice note"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-black/5 dark:hover:bg-white/10"
+              >
+                <Mic className="h-5 w-5" />
+              </button>
+            ) : (
+              <button
+                onClick={submit}
+                disabled={sending || !draft.trim() || (blocked && !noteMode)}
+                aria-label={noteMode ? "Save note" : "Send"}
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition disabled:opacity-40 ${noteMode ? "bg-amber-500 hover:bg-amber-600" : "bg-[#00a884] hover:bg-[#008f72]"}`}
+              >
+                {sending ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : noteMode ? (
+                  <StickyNote className="h-5 w-5" />
+                ) : (
+                  <Send className="h-5 w-5" />
+                )}
+              </button>
+            )}
+          </>
         )}
       </div>
 
       {/* Microphone help — shadcn dialog with the exact fix for each failure */}
-      <Dialog open={!!micHelp} onOpenChange={(o) => { if (!o) setMicHelp(""); }}>
+      <Dialog
+        open={!!micHelp}
+        onOpenChange={(o) => {
+          if (!o) setMicHelp("");
+        }}
+      >
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -432,9 +583,17 @@ export function Composer({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setMicHelp("")}>Close</Button>
+            <Button variant="outline" onClick={() => setMicHelp("")}>
+              Close
+            </Button>
             {micHelp !== "unsupported" && (
-              <Button onClick={() => { setMicHelp(""); startRec(); }} className="gap-1.5 bg-[#00a884] hover:bg-[#008f72]">
+              <Button
+                onClick={() => {
+                  setMicHelp("");
+                  startRec();
+                }}
+                className="gap-1.5 bg-[#00a884] hover:bg-[#008f72]"
+              >
                 <Mic className="h-4 w-4" /> Try again
               </Button>
             )}

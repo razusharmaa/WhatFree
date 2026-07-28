@@ -9,7 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import {
-  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
 } from "@/components/ui/dropdown-menu";
 import { Loader2, Plus, Trash2, ChevronDown, Zap, Hand, MessageSquareReply } from "lucide-react";
 import { CARD, PRIMARY_BTN } from "@/components/admin/admin-ui";
@@ -21,14 +25,25 @@ const MATCH_LABEL: Record<KeywordRule["match"], string> = {
   starts: "starts with",
 };
 
-const blankRule = (): KeywordRule =>
-  ({ keyword: "", match: "contains", replyText: "", imageUrl: "", buttons: [], enabled: true, hits: 0 });
+const blankRule = (): KeywordRule => ({
+  keyword: "",
+  match: "contains",
+  replyText: "",
+  imageUrl: "",
+  buttons: [],
+  enabled: true,
+  hits: 0,
+});
 
 export function AutomationManager() {
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [rules, setRules] = React.useState<KeywordRule[]>([]);
-  const [handoff, setHandoff] = React.useState<HandoffConfig>({ enabled: false, keywords: [], reply: "" });
+  const [handoff, setHandoff] = React.useState<HandoffConfig>({
+    enabled: false,
+    keywords: [],
+    reply: "",
+  });
   const [handoffKw, setHandoffKw] = React.useState("");
 
   React.useEffect(() => {
@@ -48,12 +63,14 @@ export function AutomationManager() {
   const setRule = (i: number, patch: Partial<KeywordRule>) =>
     setRules((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const setButton = (i: number, bi: number, v: string) =>
-    setRules((rs) => rs.map((r, j) => {
-      if (j !== i) return r;
-      const buttons = [...r.buttons];
-      buttons[bi] = v;
-      return { ...r, buttons: buttons.filter((b, k) => b || k < buttons.length - 1) };
-    }));
+    setRules((rs) =>
+      rs.map((r, j) => {
+        if (j !== i) return r;
+        const buttons = [...r.buttons];
+        buttons[bi] = v;
+        return { ...r, buttons: buttons.filter((b, k) => b || k < buttons.length - 1) };
+      }),
+    );
 
   const save = async () => {
     setSaving(true);
@@ -62,7 +79,13 @@ export function AutomationManager() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         rules: rules.filter((r) => r.keyword.trim() && (r.replyText.trim() || r.imageUrl.trim())),
-        handoff: { ...handoff, keywords: handoffKw.split(",").map((k) => k.trim()).filter(Boolean) },
+        handoff: {
+          ...handoff,
+          keywords: handoffKw
+            .split(",")
+            .map((k) => k.trim())
+            .filter(Boolean),
+        },
       }),
     });
     setSaving(false);
@@ -99,7 +122,8 @@ export function AutomationManager() {
         <div className="space-y-3">
           {rules.length === 0 && (
             <p className="rounded-xl border border-dashed border-black/15 px-4 py-6 text-center text-sm text-muted-foreground dark:border-white/15">
-              No rules yet. Example: <b>price</b> → “Our packages start at Rs. 999 — reply <b>menu</b> for the full list.”
+              No rules yet. Example: <b>price</b> → “Our packages start at Rs. 999 — reply{" "}
+              <b>menu</b> for the full list.”
             </p>
           )}
           {rules.map((r, i) => (
@@ -113,7 +137,12 @@ export function AutomationManager() {
                       <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="min-w-32.5">
-                      <DropdownMenuRadioGroup value={r.match} onValueChange={(v) => setRule(i, { match: (v as KeywordRule["match"]) ?? "contains" })}>
+                      <DropdownMenuRadioGroup
+                        value={r.match}
+                        onValueChange={(v) =>
+                          setRule(i, { match: (v as KeywordRule["match"]) ?? "contains" })
+                        }
+                      >
                         <DropdownMenuRadioItem value="contains">contains</DropdownMenuRadioItem>
                         <DropdownMenuRadioItem value="exact">is exactly</DropdownMenuRadioItem>
                         <DropdownMenuRadioItem value="starts">starts with</DropdownMenuRadioItem>
@@ -128,9 +157,21 @@ export function AutomationManager() {
                   />
                 </div>
                 <div className="flex items-center gap-2 sm:ml-auto">
-                  {r.hits > 0 && <span className="text-[11px] text-muted-foreground">{r.hits} hit{r.hits === 1 ? "" : "s"}</span>}
-                  <Switch checked={r.enabled} onCheckedChange={(v) => setRule(i, { enabled: !!v })} className="data-checked:bg-[#00a884]" />
-                  <button onClick={() => setRules((rs) => rs.filter((_, j) => j !== i))} aria-label="Remove rule" className="rounded-full p-1.5 text-red-500 transition hover:bg-red-500/10">
+                  {r.hits > 0 && (
+                    <span className="text-[11px] text-muted-foreground">
+                      {r.hits} hit{r.hits === 1 ? "" : "s"}
+                    </span>
+                  )}
+                  <Switch
+                    checked={r.enabled}
+                    onCheckedChange={(v) => setRule(i, { enabled: !!v })}
+                    className="data-checked:bg-[#00a884]"
+                  />
+                  <button
+                    onClick={() => setRules((rs) => rs.filter((_, j) => j !== i))}
+                    aria-label="Remove rule"
+                    className="rounded-full p-1.5 text-red-500 transition hover:bg-red-500/10"
+                  >
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
@@ -168,7 +209,11 @@ export function AutomationManager() {
           ))}
         </div>
 
-        <Button variant="outline" onClick={() => setRules((rs) => [...rs, blankRule()])} className="mt-3 h-10 gap-1.5 rounded-xl">
+        <Button
+          variant="outline"
+          onClick={() => setRules((rs) => [...rs, blankRule()])}
+          className="mt-3 h-10 gap-1.5 rounded-xl"
+        >
           <Plus className="h-4 w-4" /> Add rule
         </Button>
       </div>
@@ -180,16 +225,27 @@ export function AutomationManager() {
             <Hand className="h-5 w-5 text-[#00a884]" />
             <h2 className="text-lg font-semibold">Human handoff</h2>
           </div>
-          <Switch checked={handoff.enabled} onCheckedChange={(v) => setHandoff((h) => ({ ...h, enabled: !!v }))} className="data-checked:bg-[#00a884]" />
+          <Switch
+            checked={handoff.enabled}
+            onCheckedChange={(v) => setHandoff((h) => ({ ...h, enabled: !!v }))}
+            className="data-checked:bg-[#00a884]"
+          />
         </div>
         <p className="mb-4 text-sm text-muted-foreground">
-          When a customer types one of these words, the AI stops for that chat, the conversation
-          is auto-assigned to an agent, and the team gets a push notification.
+          When a customer types one of these words, the AI stops for that chat, the conversation is
+          auto-assigned to an agent, and the team gets a push notification.
         </p>
         <div className={`space-y-3 ${handoff.enabled ? "" : "pointer-events-none opacity-50"}`}>
           <div>
-            <p className="mb-1 text-xs font-medium text-muted-foreground">Trigger words (comma-separated)</p>
-            <Input value={handoffKw} onChange={(e) => setHandoffKw(e.target.value)} placeholder="agent, human, support" className="h-10" />
+            <p className="mb-1 text-xs font-medium text-muted-foreground">
+              Trigger words (comma-separated)
+            </p>
+            <Input
+              value={handoffKw}
+              onChange={(e) => setHandoffKw(e.target.value)}
+              placeholder="agent, human, support"
+              className="h-10"
+            />
           </div>
           <div>
             <p className="mb-1 flex items-center gap-1 text-xs font-medium text-muted-foreground">
@@ -205,7 +261,11 @@ export function AutomationManager() {
         </div>
       </div>
 
-      <Button onClick={save} disabled={saving} className={`${PRIMARY_BTN} h-11 w-full gap-1.5 sm:w-auto`}>
+      <Button
+        onClick={save}
+        disabled={saving}
+        className={`${PRIMARY_BTN} h-11 w-full gap-1.5 sm:w-auto`}
+      >
         {saving && <Loader2 className="h-4 w-4 animate-spin" />} Save automation
       </Button>
     </div>

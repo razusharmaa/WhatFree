@@ -25,7 +25,10 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (off) return off;
   const { id } = await ctx.params;
   const body = (await req.json().catch(() => ({}))) as {
-    status?: OrderStatus; paid?: boolean; note?: string; notify?: boolean;
+    status?: OrderStatus;
+    paid?: boolean;
+    note?: string;
+    notify?: boolean;
   };
   const result = await updateOrder(id, { ...body, by: user.username });
   if (typeof result === "string") return NextResponse.json({ error: result }, { status: 400 });

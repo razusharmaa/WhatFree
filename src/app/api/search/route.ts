@@ -22,7 +22,8 @@ export async function GET(req: Request) {
   const limit = phone ? 50 : 20;
 
   const [hits, total] = await Promise.all([
-    db.collection("wachats")
+    db
+      .collection("wachats")
       .find(filter)
       .sort({ createdAt: -1 })
       .skip(page * limit)
@@ -36,7 +37,11 @@ export async function GET(req: Request) {
     total,
     hits: hits.map((h) => ({
       id: String(h._id), // lets in-chat search jump straight to the message
-      phone: h.phone, name: h.name || "", text: h.text, createdAt: h.createdAt, by: h.by,
+      phone: h.phone,
+      name: h.name || "",
+      text: h.text,
+      createdAt: h.createdAt,
+      by: h.by,
     })),
   });
 }

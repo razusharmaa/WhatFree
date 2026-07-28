@@ -51,16 +51,16 @@ async function setIfFirstTouch(phone: string, source: ContactSource): Promise<bo
   // matching, so Mongo tries to insert a second doc for the same phone and
   // trips the unique index. Ensure the doc exists first, then write the source
   // only when the slot is still free.
-  await db.collection("wa_settings").updateOne(
-    { phone },
-    { $setOnInsert: { phone } },
-    { upsert: true },
-  );
+  await db
+    .collection("wa_settings")
+    .updateOne({ phone }, { $setOnInsert: { phone } }, { upsert: true });
 
-  const r = await db.collection("wa_settings").updateOne(
-    { phone, $or: [{ source: { $exists: false } }, { "source.type": "organic" }] },
-    { $set: { source } },
-  );
+  const r = await db
+    .collection("wa_settings")
+    .updateOne(
+      { phone, $or: [{ source: { $exists: false } }, { "source.type": "organic" }] },
+      { $set: { source } },
+    );
   return r.modifiedCount > 0;
 }
 
@@ -115,20 +115,23 @@ export type SourceStat = { type: string; code: string; label: string; contacts: 
  */
 export async function sourceStats(): Promise<SourceStat[]> {
   const db = await getDb();
-  const rows = await db.collection("wa_settings").aggregate([
-    {
-      $group: {
-        _id: {
-          type: { $ifNull: ["$source.type", "organic"] },
-          code: { $ifNull: ["$source.code", ""] },
-          label: { $ifNull: ["$source.label", ""] },
+  const rows = await db
+    .collection("wa_settings")
+    .aggregate([
+      {
+        $group: {
+          _id: {
+            type: { $ifNull: ["$source.type", "organic"] },
+            code: { $ifNull: ["$source.code", ""] },
+            label: { $ifNull: ["$source.label", ""] },
+          },
+          contacts: { $sum: 1 },
         },
-        contacts: { $sum: 1 },
       },
-    },
-    { $sort: { contacts: -1 } },
-    { $limit: 50 },
-  ]).toArray();
+      { $sort: { contacts: -1 } },
+      { $limit: 50 },
+    ])
+    .toArray();
 
   return rows.map((r) => {
     const id = r._id as { type: string; code: string; label: string };

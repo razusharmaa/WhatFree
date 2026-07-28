@@ -18,13 +18,13 @@ export default function robots(): MetadataRoute.Robots {
         // product page. Similar names, opposite intent.)
         allow: ["/docs", "/terms", "/privacy", "/shop", "/p/"],
         disallow: [
-          "/",           // the inbox itself
+          "/", // the inbox itself
           "/admin",
           "/api/",
           "/contacts",
           "/media",
           "/orders",
-          "/products",   // admin-only catalogue editor
+          "/products", // admin-only catalogue editor
           "/login",
         ],
       },

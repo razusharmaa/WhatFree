@@ -30,11 +30,9 @@ export async function getCreds(): Promise<StoredCred[]> {
 
 export async function saveCred(c: StoredCred) {
   const db = await getDb();
-  await db.collection<StoredCred>("webauthn_creds").updateOne(
-    { credId: c.credId },
-    { $set: c },
-    { upsert: true }
-  );
+  await db
+    .collection<StoredCred>("webauthn_creds")
+    .updateOne({ credId: c.credId }, { $set: c }, { upsert: true });
 }
 
 export async function bumpCounter(credId: string, counter: number) {

@@ -6,21 +6,35 @@
 // that correct across DST without pulling in a date library.
 
 export type LocalParts = {
-  year: number; month: number; day: number; // month is 1-12
-  hour: number; minute: number;
+  year: number;
+  month: number;
+  day: number; // month is 1-12
+  hour: number;
+  minute: number;
   weekday: number; // 0 = Sunday … 6 = Saturday
 };
 
 const WEEKDAY_INDEX: Record<string, number> = {
-  Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6,
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
 };
 
 /** Break an instant into wall-clock parts in the given zone. */
 export function localParts(ts: number, tz: string): LocalParts {
   const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: tz, hour12: false, weekday: "short",
-    year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit",
+    timeZone: tz,
+    hour12: false,
+    weekday: "short",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
   }).formatToParts(new Date(ts));
   const m: Record<string, string> = {};
   for (const p of parts) m[p.type] = p.value;
@@ -49,7 +63,12 @@ function offsetAt(ts: number, tz: string): number {
  * makes DST boundaries land right).
  */
 export function zonedToUtc(
-  year: number, month: number, day: number, hour: number, minute: number, tz: string,
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  tz: string,
 ): number {
   const guess = Date.UTC(year, month - 1, day, hour, minute);
   const off1 = offsetAt(guess, tz);
@@ -61,23 +80,36 @@ export function zonedToUtc(
 /** "Mon 4 Aug, 2:30 pm" — what the customer sees in the slot picker. */
 export function formatSlot(ts: number, tz: string): string {
   return new Intl.DateTimeFormat("en-GB", {
-    timeZone: tz, weekday: "short", day: "numeric", month: "short",
-    hour: "numeric", minute: "2-digit", hour12: true,
-  }).format(new Date(ts)).replace(/ /g, " ");
+    timeZone: tz,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  })
+    .format(new Date(ts))
+    .replace(/ /g, " ");
 }
 
 /** "2:30 pm" — used when the day is already obvious from the section header. */
 export function formatTime(ts: number, tz: string): string {
   return new Intl.DateTimeFormat("en-GB", {
-    timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true,
-  }).format(new Date(ts)).replace(/ /g, " ");
+    timeZone: tz,
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  })
+    .format(new Date(ts))
+    .replace(/ /g, " ");
 }
 
 /** Parse "09:30" → minutes from midnight; null when malformed. */
 export function parseHhMm(s: string): number | null {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || "").trim());
   if (!m) return null;
-  const h = +m[1], min = +m[2];
+  const h = +m[1],
+    min = +m[2];
   if (h < 0 || h > 23 || min < 0 || min > 59) return null;
   return h * 60 + min;
 }

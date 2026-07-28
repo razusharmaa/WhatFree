@@ -10,7 +10,11 @@ export const dynamic = "force-dynamic";
 // Editors and admins only — exporting the customer base is sensitive.
 export async function GET(req: Request) {
   const user = await requireRole("editor");
-  if (!user) return NextResponse.json({ error: "Only editors and admins can export contacts" }, { status: 403 });
+  if (!user)
+    return NextResponse.json(
+      { error: "Only editors and admins can export contacts" },
+      { status: 403 },
+    );
 
   const sp = new URL(req.url).searchParams;
   const { contacts } = await listContacts({
@@ -27,8 +31,12 @@ export async function GET(req: Request) {
 
   // Customer data leaving the system is the single most important thing to
   // record: the filter used is part of the evidence, so keep it.
-  const filter = [sp.get("q") && `search "${sp.get("q")}"`, sp.get("label") && `label ${sp.get("label")}`]
-    .filter(Boolean).join(", ");
+  const filter = [
+    sp.get("q") && `search "${sp.get("q")}"`,
+    sp.get("label") && `label ${sp.get("label")}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
   await logAudit("contacts.export", {
     target: `${contacts.length} contacts`,
     detail: filter ? `filtered by ${filter}` : "no filter (whole list)",

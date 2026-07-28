@@ -6,17 +6,49 @@
 // toggle, and the chat menu). Presentational.
 import * as React from "react";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import {
-  X, Copy, Forward, Trash2, ArrowLeft, Ban, Loader2, Bot, Power, MoreVertical, Search, Images,
-  Pencil, Bell, BellOff, Download, ShieldCheck, UserPlus, Check, CircleDot, CheckCircle2,
-  AlarmClock, Eye, CalendarClock, Tag, ChevronDown, ChevronUp,
+  X,
+  Copy,
+  Forward,
+  Trash2,
+  ArrowLeft,
+  Ban,
+  Loader2,
+  Bot,
+  Power,
+  MoreVertical,
+  Search,
+  Images,
+  Pencil,
+  Bell,
+  BellOff,
+  Download,
+  ShieldCheck,
+  UserPlus,
+  Check,
+  CircleDot,
+  CheckCircle2,
+  AlarmClock,
+  Eye,
+  CalendarClock,
+  Tag,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { initials } from "@/lib/format";
 import { TimePartSelect, HOURS, MINUTES, combineDayTime } from "@/components/inbox/time-select";
@@ -32,13 +64,50 @@ const STATUS_UI: Record<ChatStatus, { label: string; dot: string }> = {
 };
 
 export function ConversationHeader({
-  selectMode, selectedCount, onExitSelect, onCopySelected, onForwardSelected, onDeleteSelected,
-  onBack, name, phone, blocked, messageCount,
-  assignedTo, status, snoozeUntil, teammates, meUsername, viewers,
-  onAssign, onStatus, onSnooze, onSnoozeUntil, onOpenLabels, onOpenProfile,
-  aiEnabled, aiBusy, onToggleAi,
-  searchOpen, searchQ, onSearchQ, searchBusy, matchCount, matchIndex, onNavPrev, onNavNext, onCloseSearch,
-  onOpenSearch, onOpenMedia, onEditName, muted, onToggleMute, onExport, onToggleBlock, onClearChat, canClearChat,
+  selectMode,
+  selectedCount,
+  onExitSelect,
+  onCopySelected,
+  onForwardSelected,
+  onDeleteSelected,
+  onBack,
+  name,
+  phone,
+  blocked,
+  messageCount,
+  assignedTo,
+  status,
+  snoozeUntil,
+  teammates,
+  meUsername,
+  viewers,
+  onAssign,
+  onStatus,
+  onSnooze,
+  onSnoozeUntil,
+  onOpenLabels,
+  onOpenProfile,
+  aiEnabled,
+  aiBusy,
+  onToggleAi,
+  searchOpen,
+  searchQ,
+  onSearchQ,
+  searchBusy,
+  matchCount,
+  matchIndex,
+  onNavPrev,
+  onNavNext,
+  onCloseSearch,
+  onOpenSearch,
+  onOpenMedia,
+  onEditName,
+  muted,
+  onToggleMute,
+  onExport,
+  onToggleBlock,
+  onClearChat,
+  canClearChat,
 }: {
   selectMode: boolean;
   selectedCount: number;
@@ -98,7 +167,11 @@ export function ConversationHeader({
   if (searchOpen) {
     return (
       <header className="flex shrink-0 items-center gap-1 border-b bg-[#f0f2f5] px-2 py-2 dark:border-[#222d34] dark:bg-[#202c33] md:px-4">
-        <button onClick={onCloseSearch} className="rounded-full p-2 hover:bg-black/5 dark:hover:bg-white/10" aria-label="Close search">
+        <button
+          onClick={onCloseSearch}
+          className="rounded-full p-2 hover:bg-black/5 dark:hover:bg-white/10"
+          aria-label="Close search"
+        >
           <ArrowLeft className="h-5 w-5" />
         </button>
         <div className="relative min-w-0 flex-1">
@@ -119,8 +192,14 @@ export function ConversationHeader({
           {searchBusy ? (
             <Loader2 className="mx-auto h-4 w-4 animate-spin" />
           ) : searchQ.trim().length >= 2 ? (
-            matchCount > 0 ? `${matchIndex + 1} of ${matchCount}` : "No results"
-          ) : ""}
+            matchCount > 0 ? (
+              `${matchIndex + 1} of ${matchCount}`
+            ) : (
+              "No results"
+            )
+          ) : (
+            ""
+          )}
         </span>
         <button
           onClick={onNavPrev}
@@ -145,17 +224,39 @@ export function ConversationHeader({
   if (selectMode) {
     return (
       <header className="flex shrink-0 items-center gap-1 border-b bg-[#f0f2f5] px-2 py-2 dark:border-[#222d34] dark:bg-[#202c33] md:px-4">
-        <button onClick={onExitSelect} className="rounded-full p-2 hover:bg-black/5 dark:hover:bg-white/10" aria-label="Cancel selection">
+        <button
+          onClick={onExitSelect}
+          className="rounded-full p-2 hover:bg-black/5 dark:hover:bg-white/10"
+          aria-label="Cancel selection"
+        >
           <X className="h-5 w-5" />
         </button>
         <p className="min-w-0 flex-1 font-semibold">{selectedCount} selected</p>
-        <button onClick={onCopySelected} disabled={selectedCount === 0} className="rounded-full p-2.5 hover:bg-black/5 disabled:opacity-40 dark:hover:bg-white/10" aria-label="Copy selected" title="Copy">
+        <button
+          onClick={onCopySelected}
+          disabled={selectedCount === 0}
+          className="rounded-full p-2.5 hover:bg-black/5 disabled:opacity-40 dark:hover:bg-white/10"
+          aria-label="Copy selected"
+          title="Copy"
+        >
           <Copy className="h-5 w-5" />
         </button>
-        <button onClick={onForwardSelected} disabled={selectedCount === 0} className="rounded-full p-2.5 hover:bg-black/5 disabled:opacity-40 dark:hover:bg-white/10" aria-label="Forward selected" title="Forward">
+        <button
+          onClick={onForwardSelected}
+          disabled={selectedCount === 0}
+          className="rounded-full p-2.5 hover:bg-black/5 disabled:opacity-40 dark:hover:bg-white/10"
+          aria-label="Forward selected"
+          title="Forward"
+        >
           <Forward className="h-5 w-5" />
         </button>
-        <button onClick={onDeleteSelected} disabled={selectedCount === 0} className="rounded-full p-2.5 text-red-500 hover:bg-red-500/10 disabled:opacity-40" aria-label="Delete selected" title="Delete">
+        <button
+          onClick={onDeleteSelected}
+          disabled={selectedCount === 0}
+          className="rounded-full p-2.5 text-red-500 hover:bg-red-500/10 disabled:opacity-40"
+          aria-label="Delete selected"
+          title="Delete"
+        >
           <Trash2 className="h-5 w-5" />
         </button>
       </header>
@@ -164,7 +265,11 @@ export function ConversationHeader({
 
   return (
     <header className="flex shrink-0 items-center gap-2 border-b bg-[#f0f2f5] px-2 py-2 dark:border-[#222d34] dark:bg-[#202c33] md:px-4">
-      <button onClick={onBack} className="rounded-full p-2 hover:bg-black/5 md:hidden" aria-label="Back">
+      <button
+        onClick={onBack}
+        className="rounded-full p-2 hover:bg-black/5 md:hidden"
+        aria-label="Back"
+      >
         <ArrowLeft className="h-5 w-5" />
       </button>
       {/* identity — click to open the contact profile drawer (#9) */}
@@ -178,17 +283,24 @@ export function ConversationHeader({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold leading-tight">
-            {name || "+" + phone} {blocked && <Ban className="ml-1 inline h-3.5 w-3.5 text-red-500" />}
+            {name || "+" + phone}{" "}
+            {blocked && <Ban className="ml-1 inline h-3.5 w-3.5 text-red-500" />}
           </span>
           {viewers.length > 0 ? (
             // Collision detection (#6): another agent is here right now.
             <span className="flex items-center gap-1 truncate text-xs font-medium text-[#008069] dark:text-[#25d366]">
               <Eye className="h-3 w-3 shrink-0" />
               {viewers.map((v) => v.name || v.username).join(", ")}{" "}
-              {viewers.some((v) => v.typing) ? "typing…" : (viewers.length === 1 ? "is viewing" : "are viewing")}
+              {viewers.some((v) => v.typing)
+                ? "typing…"
+                : viewers.length === 1
+                  ? "is viewing"
+                  : "are viewing"}
             </span>
           ) : (
-            <span className="block truncate text-xs text-muted-foreground">+{phone} · {messageCount} messages</span>
+            <span className="block truncate text-xs text-muted-foreground">
+              +{phone} · {messageCount} messages
+            </span>
           )}
         </span>
       </button>
@@ -203,14 +315,17 @@ export function ConversationHeader({
           {assignedTo ? assignedTo.slice(0, 2) : <UserPlus className="h-4 w-4" />}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
-          <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Assign to</p>
+          <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            Assign to
+          </p>
           {teammates.map((t) => (
             <DropdownMenuItem key={t.username} onClick={() => onAssign(t.username)}>
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#00a884]/15 text-[10px] font-bold uppercase text-[#008069] dark:text-[#25d366]">
                 {t.username.slice(0, 2)}
               </span>
               <span className="min-w-0 flex-1 truncate">
-                {t.name}{t.username === meUsername ? " (you)" : ""}
+                {t.name}
+                {t.username === meUsername ? " (you)" : ""}
               </span>
               {assignedTo === t.username && <Check className="h-4 w-4 shrink-0 text-[#00a884]" />}
             </DropdownMenuItem>
@@ -250,11 +365,25 @@ export function ConversationHeader({
             {status === "resolved" && <Check className="ml-auto h-4 w-4 text-[#00a884]" />}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Snooze</p>
-          <DropdownMenuItem onClick={() => onSnooze(1)}><AlarmClock className="h-4 w-4" /> 1 hour</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onSnooze(24)}><AlarmClock className="h-4 w-4" /> Until tomorrow</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onSnooze(72)}><AlarmClock className="h-4 w-4" /> 3 days</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => { setCustomDay(new Date(Date.now() + 24 * 3600_000)); setCustomTime("09:00"); setCustomOpen(true); }}>
+          <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            Snooze
+          </p>
+          <DropdownMenuItem onClick={() => onSnooze(1)}>
+            <AlarmClock className="h-4 w-4" /> 1 hour
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onSnooze(24)}>
+            <AlarmClock className="h-4 w-4" /> Until tomorrow
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onSnooze(72)}>
+            <AlarmClock className="h-4 w-4" /> 3 days
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => {
+              setCustomDay(new Date(Date.now() + 24 * 3600_000));
+              setCustomTime("09:00");
+              setCustomOpen(true);
+            }}
+          >
             <CalendarClock className="h-4 w-4" /> Pick date &amp; time…
           </DropdownMenuItem>
           {!!snoozeUntil && (
@@ -312,7 +441,9 @@ export function ConversationHeader({
                 onChange={(m) => setCustomTime(`${customTime.split(":")[0] || "09"}:${m}`)}
               />
             </div>
-            <p className={`text-center text-[11px] font-medium ${customValid ? "text-[#008069] dark:text-[#25d366]" : "text-red-500"}`}>
+            <p
+              className={`text-center text-[11px] font-medium ${customValid ? "text-[#008069] dark:text-[#25d366]" : "text-red-500"}`}
+            >
               {customWhen
                 ? customValid
                   ? `Comes back ${customWhen.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`
@@ -323,10 +454,15 @@ export function ConversationHeader({
 
           {/* actions — side-by-side, full width */}
           <div className="grid grid-cols-2 gap-2 border-t p-3 dark:border-[#222d34]">
-            <Button variant="outline" onClick={() => setCustomOpen(false)} className="h-9">Cancel</Button>
+            <Button variant="outline" onClick={() => setCustomOpen(false)} className="h-9">
+              Cancel
+            </Button>
             <Button
               disabled={!customValid}
-              onClick={() => { onSnoozeUntil(customWhen!.toISOString()); setCustomOpen(false); }}
+              onClick={() => {
+                onSnoozeUntil(customWhen!.toISOString());
+                setCustomOpen(false);
+              }}
               className="h-9 gap-1.5 bg-[#00a884] hover:bg-[#008f72]"
             >
               <AlarmClock className="h-4 w-4" /> Snooze
@@ -341,7 +477,13 @@ export function ConversationHeader({
         title={aiEnabled ? "AI replying — tap OFF" : "AI off — tap ON"}
         className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${aiEnabled && !blocked ? "bg-[#00a884]/15 text-[#008069] hover:bg-[#00a884]/25 dark:text-[#25d366]" : "bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-300"}`}
       >
-        {aiBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : aiEnabled && !blocked ? <Bot className="h-4 w-4" /> : <Power className="h-4 w-4" />}
+        {aiBusy ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : aiEnabled && !blocked ? (
+          <Bot className="h-4 w-4" />
+        ) : (
+          <Power className="h-4 w-4" />
+        )}
         <span className="hidden sm:inline">AI {aiEnabled && !blocked ? "ON" : "OFF"}</span>
       </button>
       <DropdownMenu>
@@ -369,8 +511,19 @@ export function ConversationHeader({
             <Download className="h-4 w-4" /> Export chat
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={onToggleBlock} className={blocked ? "text-[#00a884]" : "text-orange-600"}>
-            {blocked ? (<><ShieldCheck className="h-4 w-4" /> Unblock contact</>) : (<><Ban className="h-4 w-4" /> Block contact</>)}
+          <DropdownMenuItem
+            onClick={onToggleBlock}
+            className={blocked ? "text-[#00a884]" : "text-orange-600"}
+          >
+            {blocked ? (
+              <>
+                <ShieldCheck className="h-4 w-4" /> Unblock contact
+              </>
+            ) : (
+              <>
+                <Ban className="h-4 w-4" /> Block contact
+              </>
+            )}
           </DropdownMenuItem>
           {canClearChat && (
             <DropdownMenuItem onClick={onClearChat} className="text-red-600">

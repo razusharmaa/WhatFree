@@ -15,14 +15,20 @@ export async function GET() {
   if (off) return off;
 
   const [links, stats, baseUrl, cfg] = await Promise.all([
-    listLinks(), sourceStats(), getBaseUrl(), getAppConfig(),
+    listLinks(),
+    sourceStats(),
+    getBaseUrl(),
+    getAppConfig(),
   ]);
   return NextResponse.json({ links, stats, baseUrl, businessNumber: cfg.businessNumber });
 }
 
 export async function POST(req: Request) {
   if (!(await requireRole("editor"))) {
-    return NextResponse.json({ error: "Only editors and admins can manage links" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Only editors and admins can manage links" },
+      { status: 403 },
+    );
   }
   const off = await growthOffResponse();
   if (off) return off;

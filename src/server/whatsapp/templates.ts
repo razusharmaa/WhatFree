@@ -18,12 +18,19 @@ export type SavedTemplate = {
 /** Enabled templates only, compact — used to tell the AI what it may send. */
 export async function listEnabledTemplates(): Promise<SavedTemplate[]> {
   const db = await getDb();
-  const rows = await db.collection("wa_templates").find({ enabled: { $ne: false } }).sort({ shortcut: 1 }).limit(100).toArray();
+  const rows = await db
+    .collection("wa_templates")
+    .find({ enabled: { $ne: false } })
+    .sort({ shortcut: 1 })
+    .limit(100)
+    .toArray();
   return rows as unknown as SavedTemplate[];
 }
 
 /** Look up one enabled template by its /shortcut (case-insensitive). */
-export async function findEnabledTemplateByShortcut(shortcut: string): Promise<SavedTemplate | null> {
+export async function findEnabledTemplateByShortcut(
+  shortcut: string,
+): Promise<SavedTemplate | null> {
   const db = await getDb();
   const doc = await db.collection("wa_templates").findOne({
     shortcut: shortcut.trim().toLowerCase(),
@@ -33,11 +40,24 @@ export async function findEnabledTemplateByShortcut(shortcut: string): Promise<S
 }
 
 /** Send a saved template to a number via the Graph API. Never throws. */
-export async function sendTemplateMessage(phone: string, tpl: SavedTemplate): Promise<{ ok: boolean; wamid: string; error: string }> {
+export async function sendTemplateMessage(
+  phone: string,
+  tpl: SavedTemplate,
+): Promise<{ ok: boolean; wamid: string; error: string }> {
   const body =
     tpl.type === "image" && tpl.imageUrl
-      ? { messaging_product: "whatsapp", to: phone, type: "image", image: { link: tpl.imageUrl, caption: tpl.text || undefined } }
-      : { messaging_product: "whatsapp", to: phone, type: "text", text: { body: String(tpl.text).slice(0, 4000) } };
+      ? {
+          messaging_product: "whatsapp",
+          to: phone,
+          type: "image",
+          image: { link: tpl.imageUrl, caption: tpl.text || undefined },
+        }
+      : {
+          messaging_product: "whatsapp",
+          to: phone,
+          type: "text",
+          text: { body: String(tpl.text).slice(0, 4000) },
+        };
 
   const { token, graphUrl } = await getWaCreds();
   try {
@@ -49,9 +69,10 @@ export async function sendTemplateMessage(phone: string, tpl: SavedTemplate): Pr
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const code = data?.error?.code;
-      const friendly = code === 131047
-        ? "Cannot send: WhatsApp's 24-hour window closed (the customer must message first)."
-        : data?.error?.message || "Send failed";
+      const friendly =
+        code === 131047
+          ? "Cannot send: WhatsApp's 24-hour window closed (the customer must message first)."
+          : data?.error?.message || "Send failed";
       return { ok: false, wamid: "", error: friendly };
     }
     return { ok: true, wamid: data?.messages?.[0]?.id || "", error: "" };
@@ -61,14 +82,26 @@ export async function sendTemplateMessage(phone: string, tpl: SavedTemplate): Pr
 }
 
 /** Log a sent template into the conversation, matching how a manual send is logged. */
-export async function logTemplateSend(phone: string, tpl: SavedTemplate, wamid: string, ok: boolean, by: "admin" | "bot" = "admin") {
+export async function logTemplateSend(
+  phone: string,
+  tpl: SavedTemplate,
+  wamid: string,
+  ok: boolean,
+  by: "admin" | "bot" = "admin",
+) {
   const db = await getDb();
   await db.collection("wachats").insertOne({
-    phone, name: "", direction: "out", by,
+    phone,
+    name: "",
+    direction: "out",
+    by,
     type: tpl.type === "image" ? "image" : "text",
-    imageUrl: tpl.type === "image" ? tpl.imageUrl : "", mediaId: "",
+    imageUrl: tpl.type === "image" ? tpl.imageUrl : "",
+    mediaId: "",
     text: tpl.text || (tpl.type === "image" ? "📷 " + tpl.title : ""),
-    wamid, status: ok ? "sent" : "failed", statusRank: ok ? 1 : 4,
+    wamid,
+    status: ok ? "sent" : "failed",
+    statusRank: ok ? 1 : 4,
     createdAt: new Date().toISOString(),
   });
 }

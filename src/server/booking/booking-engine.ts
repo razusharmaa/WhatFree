@@ -1,11 +1,26 @@
 import { getDb } from "@/server/db/mongo";
 import { getAppConfig } from "@/server/config/app-config";
 import { sendPlainText } from "@/server/whatsapp/client";
-import { sendInteractive, buttonsPayload, listPayload, MAX_BUTTONS, MAX_ROWS } from "@/server/whatsapp/send";
 import {
-  getBooking, findService, availableSlots, availableDays, slotsOnDay,
-  createAppointment, createAppointmentDirect, isSlotFree, listAppointments,
-  resolveForService, type BookingConfig, type BookingService,
+  sendInteractive,
+  buttonsPayload,
+  listPayload,
+  MAX_BUTTONS,
+  MAX_ROWS,
+} from "@/server/whatsapp/send";
+import {
+  getBooking,
+  findService,
+  availableSlots,
+  availableDays,
+  slotsOnDay,
+  createAppointment,
+  createAppointmentDirect,
+  isSlotFree,
+  listAppointments,
+  resolveForService,
+  type BookingConfig,
+  type BookingService,
 } from "@/server/booking/booking";
 import { formatSlot } from "@/server/booking/time";
 import { getForm } from "@/server/forms/forms";
@@ -32,17 +47,33 @@ async function sendAndLog(phone: string, text: string) {
   const r = await sendPlainText(phone, text).catch(() => ({ ok: false, wamid: "" }));
   const db = await getDb();
   await db.collection("wachats").insertOne({
-    phone, name: "", direction: "out", by: "bot", author: "Booking", type: "text",
-    mediaId: "", text, wamid: r.wamid || "", status: r.ok ? "sent" : "failed",
-    statusRank: r.ok ? 1 : 4, createdAt: new Date().toISOString(),
+    phone,
+    name: "",
+    direction: "out",
+    by: "bot",
+    author: "Booking",
+    type: "text",
+    mediaId: "",
+    text,
+    wamid: r.wamid || "",
+    status: r.ok ? "sent" : "failed",
+    statusRank: r.ok ? 1 : 4,
+    createdAt: new Date().toISOString(),
   });
 }
 
 async function logNote(phone: string, text: string) {
   const db = await getDb();
   await db.collection("wachats").insertOne({
-    phone, name: "", direction: "out", by: "bot", type: "note",
-    author: "Booking", mediaId: "", text, wamid: "",
+    phone,
+    name: "",
+    direction: "out",
+    by: "bot",
+    type: "note",
+    author: "Booking",
+    mediaId: "",
+    text,
+    wamid: "",
     createdAt: new Date().toISOString(),
   });
 }
@@ -54,21 +85,31 @@ async function logNote(phone: string, text: string) {
 const serviceListBody = (cfg: BookingConfig) => cfg.intro || "What would you like to book?";
 
 function serviceChoices(cfg: BookingConfig) {
-  return cfg.services.filter((s) => s.active).map((s) => ({
-    id: `${BOOKING_PREFIX}svc:${s.id}`,
-    title: s.name,
-    description: `${s.durationMin} min${money(s.price, cfg.currency)}`,
-  }));
+  return cfg.services
+    .filter((s) => s.active)
+    .map((s) => ({
+      id: `${BOOKING_PREFIX}svc:${s.id}`,
+      title: s.name,
+      description: `${s.durationMin} min${money(s.price, cfg.currency)}`,
+    }));
 }
 
 const dayListBody = (service: BookingService) => `*${service.name}* — which day suits you?`;
 
 const slotListBody = (service: BookingService, day?: string) =>
-  day ? `*${service.name}* — ${day}. Pick a time:` : `*${service.name}* — pick a time that suits you:`;
+  day
+    ? `*${service.name}* — ${day}. Pick a time:`
+    : `*${service.name}* — pick a time that suits you:`;
 
 /** "Today" / "Tomorrow" / "Mon 28 Jul" — friendlier than a bare date. */
 function dayTitle(ms: number, tz: string, now = Date.now()): string {
-  const day = (t: number) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
+  const day = (t: number) =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(t));
   const target = day(ms);
   if (target === day(now)) return "Today";
   if (target === day(now + 86_400_000)) return "Tomorrow";
@@ -76,9 +117,18 @@ function dayTitle(ms: number, tz: string, now = Date.now()): string {
 }
 
 const formatDay = (ms: number, tz: string) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", day: "numeric", month: "short" }).format(new Date(ms));
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: tz,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).format(new Date(ms));
 
-function dayChoices(service: BookingService, days: { date: string; count: number; firstMs: number }[], tz: string) {
+function dayChoices(
+  service: BookingService,
+  days: { date: string; count: number; firstMs: number }[],
+  tz: string,
+) {
   return days.map((d) => ({
     id: `${BOOKING_PREFIX}day:${service.id}:${d.date}`,
     title: dayTitle(d.firstMs, tz),
@@ -105,13 +155,17 @@ const confirmedBody = (cfg: BookingConfig, service: BookingService, when: string
 export async function startBooking(phone: string, cfg: BookingConfig): Promise<void> {
   const services = cfg.services.filter((s) => s.active);
   if (services.length === 0) return;
-  if (services.length === 1) { await offerSlots(phone, cfg, services[0]); return; }
+  if (services.length === 1) {
+    await offerSlots(phone, cfg, services[0]);
+    return;
+  }
 
   const choices = serviceChoices(cfg);
   const body = serviceListBody(cfg);
-  const payload = services.length <= MAX_BUTTONS
-    ? buttonsPayload(phone, body, choices)
-    : listPayload(phone, body, choices, { button: "Choose", sectionTitle: "Services" });
+  const payload =
+    services.length <= MAX_BUTTONS
+      ? buttonsPayload(phone, body, choices)
+      : listPayload(phone, body, choices, { button: "Choose", sectionTitle: "Services" });
   await sendInteractive(phone, payload, body, {
     author: "Booking",
     ...(services.length <= MAX_BUTTONS ? { buttons: services.map((s) => s.name) } : {}),
@@ -126,7 +180,11 @@ export async function startBooking(phone: string, cfg: BookingConfig): Promise<v
  * the booking horizon. Days first means the whole horizon is reachable in two
  * taps.
  */
-export async function offerSlots(phone: string, cfg: BookingConfig, service: BookingService): Promise<void> {
+export async function offerSlots(
+  phone: string,
+  cfg: BookingConfig,
+  service: BookingService,
+): Promise<void> {
   const tz = (await getAppConfig()).timezone || "UTC";
   const days = await availableDays(cfg, service, MAX_ROWS);
   if (days.length === 0) {
@@ -137,12 +195,18 @@ export async function offerSlots(phone: string, cfg: BookingConfig, service: Boo
   }
 
   // One free day left? Skip a pointless tap and show its times directly.
-  if (days.length === 1) { await offerTimesOnDay(phone, cfg, service, days[0].date); return; }
+  if (days.length === 1) {
+    await offerTimesOnDay(phone, cfg, service, days[0].date);
+    return;
+  }
 
   const body = dayListBody(service);
   await sendInteractive(
     phone,
-    listPayload(phone, body, dayChoices(service, days, tz), { button: "Pick a day", sectionTitle: "Available days" }),
+    listPayload(phone, body, dayChoices(service, days, tz), {
+      button: "Pick a day",
+      sectionTitle: "Available days",
+    }),
     body,
     { author: "Booking" },
   );
@@ -150,19 +214,28 @@ export async function offerSlots(phone: string, cfg: BookingConfig, service: Boo
 
 /** Step 3 — the free times on the chosen day. */
 export async function offerTimesOnDay(
-  phone: string, cfg: BookingConfig, service: BookingService, date: string,
+  phone: string,
+  cfg: BookingConfig,
+  service: BookingService,
+  date: string,
 ): Promise<void> {
   const tz = (await getAppConfig()).timezone || "UTC";
   const slots = await slotsOnDay(cfg, service, date, MAX_ROWS);
   if (slots.length === 0) {
-    await sendAndLog(phone, `😔 That day just filled up. Here's what's still free for *${service.name}*:`);
+    await sendAndLog(
+      phone,
+      `😔 That day just filled up. Here's what's still free for *${service.name}*:`,
+    );
     await offerSlots(phone, cfg, service);
     return;
   }
   const body = slotListBody(service, formatDay(slots[0], tz));
   await sendInteractive(
     phone,
-    listPayload(phone, body, slotChoices(cfg, service, slots, tz), { button: "Pick a time", sectionTitle: "Available times" }),
+    listPayload(phone, body, slotChoices(cfg, service, slots, tz), {
+      button: "Pick a time",
+      sectionTitle: "Available times",
+    }),
     body,
     { author: "Booking" },
   );
@@ -181,16 +254,16 @@ export type PreviewStep =
  * the dead end a customer would hit.
  */
 export async function previewConversation(cfg: BookingConfig): Promise<{
-  ready: boolean; reason: string; steps: PreviewStep[];
+  ready: boolean;
+  reason: string;
+  steps: PreviewStep[];
 }> {
   const services = cfg.services.filter((s) => s.active && s.name.trim());
   if (!cfg.trigger.trim()) return { ready: false, reason: "No trigger word set yet.", steps: [] };
   if (services.length === 0) return { ready: false, reason: "No active services yet.", steps: [] };
 
   const tz = (await getAppConfig()).timezone || "UTC";
-  const steps: PreviewStep[] = [
-    { who: "customer", text: cfg.trigger },
-  ];
+  const steps: PreviewStep[] = [{ who: "customer", text: cfg.trigger }];
 
   // With one service the bot skips the menu and goes straight to times.
   const service = services[0];
@@ -209,14 +282,23 @@ export async function previewConversation(cfg: BookingConfig): Promise<{
   if (days.length === 0) {
     const { horizonDays } = resolveForService(cfg, service);
     steps.push({ who: "bot", text: noSlotsBody(service, horizonDays) });
-    return { ready: false, reason: `No bookable times for “${service.name}” — check its schedule.`, steps };
+    return {
+      ready: false,
+      reason: `No bookable times for “${service.name}” — check its schedule.`,
+      steps,
+    };
   }
 
   // With more than one free day the bot asks which day first (WhatsApp lists
   // only hold 10 rows, so raw times would never reach past today).
   if (days.length > 1) {
     const dayRows = dayChoices(service, days, tz);
-    steps.push({ who: "bot", text: dayListBody(service), choices: dayRows.map((c) => `${c.title} — ${c.description}`), as: "list" });
+    steps.push({
+      who: "bot",
+      text: dayListBody(service),
+      choices: dayRows.map((c) => `${c.title} — ${c.description}`),
+      as: "list",
+    });
     steps.push({ who: "customer", text: dayRows[0].title, tapped: true });
   }
 
@@ -231,8 +313,8 @@ export async function previewConversation(cfg: BookingConfig): Promise<{
   steps.push({ who: "customer", text: shown[0].title, tapped: true });
   steps.push({ who: "bot", text: confirmedBody(cfg, service, shown[0].title) });
 
-  const followUpId = service.followUpFormId === NO_FOLLOW_UP
-    ? "" : (service.followUpFormId || cfg.followUpFormId);
+  const followUpId =
+    service.followUpFormId === NO_FOLLOW_UP ? "" : service.followUpFormId || cfg.followUpFormId;
   if (followUpId && followUpId !== NO_FOLLOW_UP) {
     const form = await getForm(followUpId);
     if (form?.active && form.fields.length > 0) {
@@ -251,9 +333,17 @@ export async function previewConversation(cfg: BookingConfig): Promise<{
 }
 
 /** Step 3 — a slot was tapped: book it. */
-async function confirmSlot(phone: string, cfg: BookingConfig, serviceId: string, startMs: number): Promise<void> {
+async function confirmSlot(
+  phone: string,
+  cfg: BookingConfig,
+  serviceId: string,
+  startMs: number,
+): Promise<void> {
   const service = findService(cfg, serviceId);
-  if (!service) { await sendAndLog(phone, "😔 That service isn't available any more."); return; }
+  if (!service) {
+    await sendAndLog(phone, "😔 That service isn't available any more.");
+    return;
+  }
 
   const result = await createAppointment(phone, service, startMs, cfg);
   if (result === "taken" || result === "day-full") {
@@ -266,7 +356,10 @@ async function confirmSlot(phone: string, cfg: BookingConfig, serviceId: string,
     await offerSlots(phone, cfg, service);
     return;
   }
-  if (typeof result === "string") { await sendAndLog(phone, "😔 Sorry, that time is no longer available."); return; }
+  if (typeof result === "string") {
+    await sendAndLog(phone, "😔 Sorry, that time is no longer available.");
+    return;
+  }
 
   const tz = (await getAppConfig()).timezone || "UTC";
   const when = formatSlot(new Date(result.startsAt).getTime(), tz);
@@ -275,10 +368,12 @@ async function confirmSlot(phone: string, cfg: BookingConfig, serviceId: string,
 
   // Surface it to the team like a form completion does.
   const db = await getDb();
-  await db.collection("wa_settings").updateOne(
-    { phone }, { $set: { phone, status: "open" } }, { upsert: true },
-  );
-  await db.collection("wa_reads").updateOne({ phone }, { $set: { phone, readAt: "" } }, { upsert: true });
+  await db
+    .collection("wa_settings")
+    .updateOne({ phone }, { $set: { phone, status: "open" } }, { upsert: true });
+  await db
+    .collection("wa_reads")
+    .updateOne({ phone }, { $set: { phone, readAt: "" } }, { upsert: true });
 
   await runFollowUpForm(phone, cfg, service);
 }
@@ -291,7 +386,11 @@ async function confirmSlot(phone: string, cfg: BookingConfig, serviceId: string,
 /** Sentinel: this service deliberately asks nothing, even if the shop default does. */
 export const NO_FOLLOW_UP = "none";
 
-async function runFollowUpForm(phone: string, cfg: BookingConfig, service?: BookingService): Promise<void> {
+async function runFollowUpForm(
+  phone: string,
+  cfg: BookingConfig,
+  service?: BookingService,
+): Promise<void> {
   // The service's own choice wins; "" means inherit the shop-wide form.
   if (service?.followUpFormId === NO_FOLLOW_UP) return;
   const formId = service?.followUpFormId || cfg.followUpFormId;
@@ -387,20 +486,23 @@ export async function sendDueReminders(now = Date.now()): Promise<number> {
 
   const db = await getDb();
   const windowEnd = new Date(now + cfg.reminderHours * 3_600_000).toISOString();
-  const due = await db.collection("wa_appointments").find({
-    status: "booked",
-    reminderSent: { $ne: true },
-    startsAt: { $gt: new Date(now).toISOString(), $lte: windowEnd },
-  }).limit(50).toArray();
+  const due = await db
+    .collection("wa_appointments")
+    .find({
+      status: "booked",
+      reminderSent: { $ne: true },
+      startsAt: { $gt: new Date(now).toISOString(), $lte: windowEnd },
+    })
+    .limit(50)
+    .toArray();
 
   const tz = (await getAppConfig()).timezone || "UTC";
   let sent = 0;
   for (const a of due) {
     // Atomic claim: only the process that flips the flag sends the message.
-    const claimed = await db.collection("wa_appointments").updateOne(
-      { _id: a._id, reminderSent: { $ne: true } },
-      { $set: { reminderSent: true } },
-    );
+    const claimed = await db
+      .collection("wa_appointments")
+      .updateOne({ _id: a._id, reminderSent: { $ne: true } }, { $set: { reminderSent: true } });
     if (claimed.modifiedCount === 0) continue;
 
     const when = formatSlot(new Date(a.startsAt as string).getTime(), tz);
@@ -422,4 +524,5 @@ export function tickDueReminders(): void {
 }
 
 /** Upcoming appointments for a contact — used by the chat drawer/admin views. */
-export const upcomingFor = (phone: string) => listAppointments({ phone, status: "booked", upcoming: true });
+export const upcomingFor = (phone: string) =>
+  listAppointments({ phone, status: "booked", upcoming: true });

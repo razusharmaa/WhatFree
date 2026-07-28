@@ -19,10 +19,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
   const { phone } = await ctx.params;
   const { blocked } = (await req.json()) as { blocked?: boolean };
   const db = await getDb();
-  await db.collection("wa_settings").updateOne(
-    { phone },
-    { $set: { phone, blocked: !!blocked, updatedAt: new Date().toISOString() } },
-    { upsert: true }
-  );
+  await db
+    .collection("wa_settings")
+    .updateOne(
+      { phone },
+      { $set: { phone, blocked: !!blocked, updatedAt: new Date().toISOString() } },
+      { upsert: true },
+    );
   return NextResponse.json({ ok: true, blocked: !!blocked });
 }

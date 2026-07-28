@@ -23,17 +23,18 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const forceDownload = new URL(req.url).searchParams.get("dl") === "1";
   const db = await getDb();
 
-  const doc = await db.collection("wachats").findOne(
-    { mediaId },
-    { projection: { type: 1, imageUrl: 1, filename: 1 } },
-  );
+  const doc = await db
+    .collection("wachats")
+    .findOne({ mediaId }, { projection: { type: 1, imageUrl: 1, filename: 1 } });
 
   // Cached image already on Cloudinary? Redirect there — with Cloudinary's
   // fl_attachment flag when a forced download was requested.
   if (doc?.imageUrl) {
     const url = doc.imageUrl as string;
     return NextResponse.redirect(
-      forceDownload && url.includes("/upload/") ? url.replace("/upload/", "/upload/fl_attachment/") : url,
+      forceDownload && url.includes("/upload/")
+        ? url.replace("/upload/", "/upload/fl_attachment/")
+        : url,
     );
   }
 
@@ -48,7 +49,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
     // 2. Download the bytes (also needs the token).
     const bin = await fetch(meta.url, { headers: { Authorization: `Bearer ${whatsappToken}` } });
-    if (!bin.ok || !bin.body) return NextResponse.json({ error: "could not load media" }, { status: 502 });
+    if (!bin.ok || !bin.body)
+      return NextResponse.json({ error: "could not load media" }, { status: 502 });
 
     const isImage = doc?.type === "image" || String(meta.mime_type || "").startsWith("image/");
     if (isImage) {

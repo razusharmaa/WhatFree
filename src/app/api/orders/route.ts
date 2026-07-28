@@ -27,7 +27,11 @@ export async function POST(req: Request) {
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const off = await commerceOffResponse();
   if (off) return off;
-  const body = (await req.json().catch(() => ({}))) as { phone?: string; items?: OrderItem[]; notify?: boolean };
+  const body = (await req.json().catch(() => ({}))) as {
+    phone?: string;
+    items?: OrderItem[];
+    notify?: boolean;
+  };
   const result = await createOrder({
     phone: String(body.phone || ""),
     items: Array.isArray(body.items) ? body.items : [],

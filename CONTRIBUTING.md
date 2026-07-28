@@ -23,12 +23,44 @@ npm run dev
 The first sign-in creates the admin account. You don't need real WhatsApp credentials to
 work on most things; you do need them to test actual message sending.
 
-Before opening a PR:
+Before opening a PR, one command:
 
 ```bash
-npx tsc --noEmit     # must be clean
-npx next build       # must succeed
+npm run verify       # typecheck → lint → unit tests → build
 ```
+
+A pre-commit hook formats and lints your staged files and runs the unit tests
+automatically, so most of this happens without you thinking about it. CI runs the same
+pipeline on every PR.
+
+| Command | Does |
+|---|---|
+| `npm test` | Unit tests in watch mode (~0.4s, no database needed) |
+| `npm run test:run` | Unit tests once |
+| `npm run test:coverage` | Coverage report |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run format` | Prettier over `src/` |
+| `npm run analyze` | Bundle treemap — use it if you add a dependency |
+
+### Testing
+
+Unit tests live in `tests/` and cover **pure logic only** — validation schemas, slug and
+variant maths, docs integrity, env parsing. They need no database and no credentials, so
+anyone can run them on a fresh clone.
+
+Anything that genuinely needs MongoDB is verified with the temporary-route pattern in
+[PROJECT-MAP.md](PROJECT-MAP.md) — mocking the database would only test the mock.
+
+**Add a test whenever you add a pure function**, and add a regression test whenever you
+fix a bug. `tests/product-schema.test.ts` is a good model: it pins the exact mechanism of
+a real bug (`NaN → null → 0`) so it cannot come back quietly.
+
+### Lint warnings you'll see
+
+Around 50 React Compiler warnings exist in older client components that fetch inside
+`useEffect`. They're warnings rather than errors on purpose — see the comment in
+`eslint.config.mjs`. **Don't add new ones.** Migrating a component to TanStack Query
+removes them; `src/components/admin/audit-manager.tsx` is the reference shape.
 
 ## How the code is organised
 

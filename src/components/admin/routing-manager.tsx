@@ -10,10 +10,20 @@ import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { Loader2, Plus, Trash2, ChevronDown, Route, Check } from "lucide-react";
-import { CARD, FIELD, PRIMARY_BTN, SEGMENT, SEGMENT_BTN, SEGMENT_BTN_ACTIVE } from "@/components/admin/admin-ui";
+import {
+  CARD,
+  FIELD,
+  PRIMARY_BTN,
+  SEGMENT,
+  SEGMENT_BTN,
+  SEGMENT_BTN_ACTIVE,
+} from "@/components/admin/admin-ui";
 import type { Teammate } from "@/components/inbox/types";
 
 type Rule = { keyword: string; assignTo: string };
@@ -31,7 +41,10 @@ export function RoutingManager() {
       fetch("/api/users/assignable").then((r) => (r.ok ? r.json() : null)),
     ])
       .then(([cfg, users]) => {
-        if (cfg) { setMode(cfg.mode === "round-robin" ? "round-robin" : "off"); setRules(cfg.rules || []); }
+        if (cfg) {
+          setMode(cfg.mode === "round-robin" ? "round-robin" : "off");
+          setRules(cfg.rules || []);
+        }
         if (users?.users) setTeammates(users.users);
       })
       .catch(() => toast.error("Could not load routing settings"))
@@ -85,7 +98,12 @@ export function RoutingManager() {
         {/* Default mode */}
         <p className="mb-2 text-[13px] font-medium">If no keyword rule matches</p>
         <div className={`${SEGMENT} mb-6 grid max-w-sm grid-cols-2`}>
-          {([["off", "Leave unassigned"], ["round-robin", "Round-robin"]] as const).map(([v, label]) => (
+          {(
+            [
+              ["off", "Leave unassigned"],
+              ["round-robin", "Round-robin"],
+            ] as const
+          ).map(([v, label]) => (
             <button
               key={v}
               onClick={() => setMode(v)}
@@ -97,7 +115,8 @@ export function RoutingManager() {
         </div>
         {mode === "round-robin" && (
           <p className="-mt-4 mb-6 text-xs text-muted-foreground">
-            New chats rotate fairly across all {teammates.length} active team member{teammates.length === 1 ? "" : "s"}.
+            New chats rotate fairly across all {teammates.length} active team member
+            {teammates.length === 1 ? "" : "s"}.
           </p>
         )}
 
@@ -106,11 +125,15 @@ export function RoutingManager() {
         <div className="space-y-2.5">
           {rules.length === 0 && (
             <p className="rounded-xl border border-dashed border-black/15 px-4 py-5 text-center text-sm text-muted-foreground dark:border-white/15">
-              No keyword rules yet. Example: messages containing <b>&quot;price&quot;</b> → assign to your sales agent.
+              No keyword rules yet. Example: messages containing <b>&quot;price&quot;</b> → assign
+              to your sales agent.
             </p>
           )}
           {rules.map((r, i) => (
-            <div key={i} className="flex flex-col gap-2 rounded-xl border border-black/6 p-2.5 sm:flex-row sm:items-center sm:border-0 sm:p-0 dark:border-[#222d34] sm:dark:border-0">
+            <div
+              key={i}
+              className="flex flex-col gap-2 rounded-xl border border-black/6 p-2.5 sm:flex-row sm:items-center sm:border-0 sm:p-0 dark:border-[#222d34] sm:dark:border-0"
+            >
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <span className="shrink-0 text-xs text-muted-foreground">contains</span>
                 <Input
@@ -129,12 +152,17 @@ export function RoutingManager() {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start" className="w-56">
                     {teammates.map((t) => (
-                      <DropdownMenuItem key={t.username} onClick={() => setRule(i, { assignTo: t.username })}>
+                      <DropdownMenuItem
+                        key={t.username}
+                        onClick={() => setRule(i, { assignTo: t.username })}
+                      >
                         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#00a884]/15 text-[10px] font-bold uppercase text-[#008069] dark:text-[#25d366]">
                           {t.username.slice(0, 2)}
                         </span>
                         <span className="min-w-0 flex-1 truncate">{t.name}</span>
-                        {r.assignTo === t.username && <Check className="h-4 w-4 shrink-0 text-[#00a884]" />}
+                        {r.assignTo === t.username && (
+                          <Check className="h-4 w-4 shrink-0 text-[#00a884]" />
+                        )}
                       </DropdownMenuItem>
                     ))}
                   </DropdownMenuContent>

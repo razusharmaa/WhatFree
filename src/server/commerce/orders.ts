@@ -2,8 +2,14 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/server/db/mongo";
 import { sendPlainText } from "@/server/whatsapp/client";
 import {
-  formatPrice, getProduct, findVariant, hasOptions, isSellable, priceOf,
-  reserveStock, releaseStock,
+  formatPrice,
+  getProduct,
+  findVariant,
+  hasOptions,
+  isSellable,
+  priceOf,
+  reserveStock,
+  releaseStock,
 } from "@/server/commerce/products";
 
 // ---------------------------------------------------------------------------
@@ -22,7 +28,13 @@ import {
 // ---------------------------------------------------------------------------
 
 export type OrderStatus = "pending" | "confirmed" | "shipped" | "delivered" | "canceled";
-export const ORDER_STATUSES: OrderStatus[] = ["pending", "confirmed", "shipped", "delivered", "canceled"];
+export const ORDER_STATUSES: OrderStatus[] = [
+  "pending",
+  "confirmed",
+  "shipped",
+  "delivered",
+  "canceled",
+];
 
 export type OrderItem = {
   productId: string;
@@ -60,7 +72,9 @@ function docToOrder(d: Record<string, unknown>): Order {
     items: Array.isArray(d.items) ? (d.items as OrderItem[]) : [],
     total: typeof d.total === "number" ? d.total : 0,
     currency: (d.currency as string) || "Rs.",
-    status: ORDER_STATUSES.includes(d.status as OrderStatus) ? (d.status as OrderStatus) : "pending",
+    status: ORDER_STATUSES.includes(d.status as OrderStatus)
+      ? (d.status as OrderStatus)
+      : "pending",
     paid: !!d.paid,
     note: (d.note as string) || "",
     source: (d.source as Order["source"]) || "manual",
@@ -73,16 +87,19 @@ function docToOrder(d: Record<string, unknown>): Order {
 /** Monotonic human-friendly order numbers (#1, #2, …) via an atomic counter. */
 async function nextOrderNo(): Promise<number> {
   const db = await getDb();
-  const r = await db.collection("wa_counters").findOneAndUpdate(
-    { _id: "orderNo" } as never,
-    { $inc: { seq: 1 } },
-    { upsert: true, returnDocument: "after" },
-  );
+  const r = await db
+    .collection("wa_counters")
+    .findOneAndUpdate(
+      { _id: "orderNo" } as never,
+      { $inc: { seq: 1 } },
+      { upsert: true, returnDocument: "after" },
+    );
   return (r?.seq as number) || 1;
 }
 
 /** "Cotton Tee (M / Red)" — the variant is part of the item's identity. */
-export const itemLabel = (i: OrderItem) => (i.variantLabel ? `${i.name} (${i.variantLabel})` : i.name);
+export const itemLabel = (i: OrderItem) =>
+  i.variantLabel ? `${i.name} (${i.variantLabel})` : i.name;
 
 const itemsSummary = (items: OrderItem[]) =>
   items.map((i) => `${i.qty}× ${itemLabel(i)}`).join(", ");
@@ -91,9 +108,16 @@ const itemsSummary = (items: OrderItem[]) =>
 async function logOrderToChat(phone: string, text: string) {
   const db = await getDb();
   await db.collection("wachats").insertOne({
-    phone, name: "", direction: "out", by: "bot", type: "note",
-    author: "Orders", mediaId: "", text,
-    wamid: "", createdAt: new Date().toISOString(),
+    phone,
+    name: "",
+    direction: "out",
+    by: "bot",
+    type: "note",
+    author: "Orders",
+    mediaId: "",
+    text,
+    wamid: "",
+    createdAt: new Date().toISOString(),
   });
 }
 
@@ -116,7 +140,8 @@ export async function createOrder(input: CreateOrderInput): Promise<string | Ord
   // the last 2 minutes is almost certainly the same tap twice — don't duplicate.
   const db = await getDb();
   const recent = await db.collection("wa_orders").findOne({
-    phone, status: "pending",
+    phone,
+    status: "pending",
     createdAt: { $gte: new Date(Date.now() - 2 * 60_000).toISOString() },
   });
   if (recent && itemsSummary((recent.items as OrderItem[]) || []) === itemsSummary(items)) {
@@ -131,7 +156,8 @@ export async function createOrder(input: CreateOrderInput): Promise<string | Ord
     if (!it.productId) continue; // Meta-cart lines aren't in our catalog
     const ok = await reserveStock(it.productId, it.variantId || null, it.qty);
     if (!ok) {
-      for (const done of reserved) await releaseStock(done.productId, done.variantId || null, done.qty);
+      for (const done of reserved)
+        await releaseStock(done.productId, done.variantId || null, done.qty);
       return "out-of-stock";
     }
     reserved.push(it);
@@ -143,16 +169,26 @@ export async function createOrder(input: CreateOrderInput): Promise<string | Ord
   const orderNo = await nextOrderNo();
 
   const doc = {
-    orderNo, phone, items, total, currency,
-    status: "pending" as const, paid: false, note: "",
+    orderNo,
+    phone,
+    items,
+    total,
+    currency,
+    status: "pending" as const,
+    paid: false,
+    note: "",
     source: input.source,
     timeline: [{ status: "pending", at: now, by: input.by }],
-    createdAt: now, updatedAt: now,
+    createdAt: now,
+    updatedAt: now,
   };
   const r = await db.collection("wa_orders").insertOne(doc);
   const order = docToOrder({ _id: r.insertedId, ...doc });
 
-  await logOrderToChat(phone, `🛒 Order #${orderNo} created — ${itemsSummary(items)} · ${formatPrice(total, currency)} (${input.source})`);
+  await logOrderToChat(
+    phone,
+    `🛒 Order #${orderNo} created — ${itemsSummary(items)} · ${formatPrice(total, currency)} (${input.source})`,
+  );
 
   if (input.notify !== false) {
     const paymentNote = await getPaymentNote();
@@ -170,10 +206,14 @@ function statusMessage(order: Order, status: OrderStatus, paymentNote: string): 
   switch (status) {
     case "confirmed":
       return `✅ ${head} confirmed!\n${itemsSummary(order.items)}\nTotal: ${formatPrice(order.total, order.currency)}${!order.paid && paymentNote ? `\n\n💳 ${paymentNote}` : ""}`;
-    case "shipped": return `📦 ${head} is on its way!`;
-    case "delivered": return `🎉 ${head} has been delivered. Thank you for your order!`;
-    case "canceled": return `❌ ${head} has been canceled. Reply here if this is unexpected.`;
-    default: return `🛒 ${head} update: ${status}`;
+    case "shipped":
+      return `📦 ${head} is on its way!`;
+    case "delivered":
+      return `🎉 ${head} has been delivered. Thank you for your order!`;
+    case "canceled":
+      return `❌ ${head} has been canceled. Reply here if this is unexpected.`;
+    default:
+      return `🛒 ${head} update: ${status}`;
   }
 }
 
@@ -204,7 +244,8 @@ export async function updateOrder(id: string, input: UpdateOrderInput): Promise<
 
   if (input.status !== undefined) {
     if (!ORDER_STATUSES.includes(input.status)) return "Invalid status";
-    if (order.status === "canceled" && input.status !== "canceled") return "A canceled order can't be reopened — create a new one";
+    if (order.status === "canceled" && input.status !== "canceled")
+      return "A canceled order can't be reopened — create a new one";
     if (input.status !== order.status) {
       set.status = input.status;
       statusChanged = true;
@@ -213,28 +254,33 @@ export async function updateOrder(id: string, input: UpdateOrderInput): Promise<
   if (input.paid !== undefined) set.paid = !!input.paid;
   if (input.note !== undefined) set.note = String(input.note).trim().slice(0, 500);
 
-  await db.collection("wa_orders").updateOne(
-    { _id: existing._id },
-    {
-      $set: set,
-      ...(statusChanged
-        ? { $push: { timeline: { status: input.status, at: new Date().toISOString(), by: input.by } } }
-        : {}),
-    } as never,
-  );
+  await db.collection("wa_orders").updateOne({ _id: existing._id }, {
+    $set: set,
+    ...(statusChanged
+      ? {
+          $push: { timeline: { status: input.status, at: new Date().toISOString(), by: input.by } },
+        }
+      : {}),
+  } as never);
 
   if (statusChanged) {
     // A canceled order puts its reserved stock back on the shelf.
     if (input.status === "canceled") {
       for (const it of order.items) {
-        if (it.productId) await releaseStock(it.productId, it.variantId || null, it.qty).catch(() => {});
+        if (it.productId)
+          await releaseStock(it.productId, it.variantId || null, it.qty).catch(() => {});
       }
     }
-    await logOrderToChat(order.phone, `📋 Order #${order.orderNo} → ${input.status} (by ${input.by})`);
+    await logOrderToChat(
+      order.phone,
+      `📋 Order #${order.orderNo} → ${input.status} (by ${input.by})`,
+    );
     if (input.notify !== false) {
       const paymentNote = await getPaymentNote();
       const updated = { ...order, paid: input.paid ?? order.paid };
-      await sendPlainText(order.phone, statusMessage(updated, input.status!, paymentNote)).catch(() => {});
+      await sendPlainText(order.phone, statusMessage(updated, input.status!, paymentNote)).catch(
+        () => {},
+      );
     }
   }
 
@@ -245,10 +291,13 @@ export async function updateOrder(id: string, input: UpdateOrderInput): Promise<
 export type OrderQuery = { status?: string; q?: string; page?: number; per?: number };
 
 /** List orders, newest first, with status filter + search (order no / phone). */
-export async function listOrders(query: OrderQuery): Promise<{ orders: Order[]; total: number; counts: Record<string, number> }> {
+export async function listOrders(
+  query: OrderQuery,
+): Promise<{ orders: Order[]; total: number; counts: Record<string, number> }> {
   const db = await getDb();
   const filter: Record<string, unknown> = {};
-  if (query.status && ORDER_STATUSES.includes(query.status as OrderStatus)) filter.status = query.status;
+  if (query.status && ORDER_STATUSES.includes(query.status as OrderStatus))
+    filter.status = query.status;
   const q = (query.q || "").trim();
   if (q) {
     const asNo = parseInt(q.replace(/^#/, ""), 10);
@@ -262,9 +311,18 @@ export async function listOrders(query: OrderQuery): Promise<{ orders: Order[]; 
   const page = Math.max(query.page || 0, 0);
 
   const [rows, total, countRows] = await Promise.all([
-    db.collection("wa_orders").find(filter).sort({ createdAt: -1 }).skip(page * per).limit(per).toArray(),
+    db
+      .collection("wa_orders")
+      .find(filter)
+      .sort({ createdAt: -1 })
+      .skip(page * per)
+      .limit(per)
+      .toArray(),
     db.collection("wa_orders").countDocuments(filter),
-    db.collection("wa_orders").aggregate([{ $group: { _id: "$status", n: { $sum: 1 } } }]).toArray(),
+    db
+      .collection("wa_orders")
+      .aggregate([{ $group: { _id: "$status", n: { $sum: 1 } } }])
+      .toArray(),
   ]);
   const counts: Record<string, number> = {};
   for (const c of countRows) counts[c._id as string] = c.n as number;
@@ -302,15 +360,17 @@ export async function createOrderFromProductTap(
 
   return createOrder({
     phone,
-    items: [{
-      productId: product.id,
-      name: product.name,
-      price: priceOf(product, variant?.id),
-      currency: product.currency,
-      qty: 1,
-      ...(variant ? { variantId: variant.id, variantLabel: variant.label } : {}),
-      ...(variant?.sku || product.sku ? { sku: variant?.sku || product.sku } : {}),
-    }],
+    items: [
+      {
+        productId: product.id,
+        name: product.name,
+        price: priceOf(product, variant?.id),
+        currency: product.currency,
+        qty: 1,
+        ...(variant ? { variantId: variant.id, variantLabel: variant.label } : {}),
+        ...(variant?.sku || product.sku ? { sku: variant?.sku || product.sku } : {}),
+      },
+    ],
     source: "chat-button",
     by: "customer",
   });
@@ -319,7 +379,14 @@ export async function createOrderFromProductTap(
 /** Order intake from a native Meta-catalog cart (`order` webhook message). */
 export async function createOrderFromMetaCart(
   phone: string,
-  cart: { product_items?: { product_retailer_id?: string; quantity?: number; item_price?: number; currency?: string }[] },
+  cart: {
+    product_items?: {
+      product_retailer_id?: string;
+      quantity?: number;
+      item_price?: number;
+      currency?: string;
+    }[];
+  },
 ): Promise<string | Order> {
   const items: OrderItem[] = (cart.product_items || [])
     .filter((i) => i && (i.quantity || 0) > 0)

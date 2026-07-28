@@ -37,7 +37,11 @@ const DEFAULT_HANDOFF: HandoffConfig = {
 
 const normButtons = (b: unknown): string[] =>
   (Array.isArray(b) ? b : [])
-    .map((x) => String(x || "").trim().slice(0, 20)) // WhatsApp cap: 20 chars/button
+    .map((x) =>
+      String(x || "")
+        .trim()
+        .slice(0, 20),
+    ) // WhatsApp cap: 20 chars/button
     .filter(Boolean)
     .slice(0, 3); // WhatsApp cap: 3 buttons
 
@@ -46,8 +50,13 @@ export async function getAutomation(): Promise<AutomationConfig> {
   const doc = await db.collection("wa_automation").findOne({ _id: "automation" } as never);
   const rules: KeywordRule[] = (Array.isArray(doc?.rules) ? doc!.rules : [])
     .map((r: Record<string, unknown>): KeywordRule => ({
-      keyword: String(r.keyword || "").trim().toLowerCase().slice(0, 60),
-      match: (r.match === "exact" || r.match === "starts" ? r.match : "contains") as KeywordRule["match"],
+      keyword: String(r.keyword || "")
+        .trim()
+        .toLowerCase()
+        .slice(0, 60),
+      match: (r.match === "exact" || r.match === "starts"
+        ? r.match
+        : "contains") as KeywordRule["match"],
       replyText: String(r.replyText || "").slice(0, 2000),
       imageUrl: String(r.imageUrl || "").slice(0, 500),
       buttons: normButtons(r.buttons),
@@ -61,22 +70,36 @@ export async function getAutomation(): Promise<AutomationConfig> {
     handoff: {
       enabled: !!h.enabled,
       keywords: (Array.isArray(h.keywords) ? h.keywords : DEFAULT_HANDOFF.keywords)
-        .map((k) => String(k).trim().toLowerCase()).filter(Boolean).slice(0, 10),
+        .map((k) => String(k).trim().toLowerCase())
+        .filter(Boolean)
+        .slice(0, 10),
       reply: String(h.reply || DEFAULT_HANDOFF.reply).slice(0, 500),
     },
   };
 }
 
 /** Save the whole automation config (validated/normalized). Editor+ callers only. */
-export async function saveAutomation(input: { rules?: unknown; handoff?: unknown }): Promise<AutomationConfig> {
+export async function saveAutomation(input: {
+  rules?: unknown;
+  handoff?: unknown;
+}): Promise<AutomationConfig> {
   const db = await getDb();
   const rules = (Array.isArray(input.rules) ? input.rules : [])
     .slice(0, 50)
     .map((r: Record<string, unknown>): KeywordRule => ({
-      keyword: String(r.keyword || "").trim().toLowerCase().slice(0, 60),
-      match: (r.match === "exact" || r.match === "starts" ? r.match : "contains") as KeywordRule["match"],
-      replyText: String(r.replyText || "").trim().slice(0, 2000),
-      imageUrl: String(r.imageUrl || "").trim().slice(0, 500),
+      keyword: String(r.keyword || "")
+        .trim()
+        .toLowerCase()
+        .slice(0, 60),
+      match: (r.match === "exact" || r.match === "starts"
+        ? r.match
+        : "contains") as KeywordRule["match"],
+      replyText: String(r.replyText || "")
+        .trim()
+        .slice(0, 2000),
+      imageUrl: String(r.imageUrl || "")
+        .trim()
+        .slice(0, 500),
       buttons: normButtons(r.buttons),
       enabled: r.enabled !== false,
       hits: typeof r.hits === "number" ? r.hits : 0,
@@ -86,30 +109,38 @@ export async function saveAutomation(input: { rules?: unknown; handoff?: unknown
   const handoff: HandoffConfig = {
     enabled: !!h.enabled,
     keywords: (Array.isArray(h.keywords) ? h.keywords : [])
-      .map((k) => String(k).trim().toLowerCase().slice(0, 30)).filter(Boolean).slice(0, 10),
-    reply: String(h.reply || DEFAULT_HANDOFF.reply).trim().slice(0, 500) || DEFAULT_HANDOFF.reply,
+      .map((k) => String(k).trim().toLowerCase().slice(0, 30))
+      .filter(Boolean)
+      .slice(0, 10),
+    reply:
+      String(h.reply || DEFAULT_HANDOFF.reply)
+        .trim()
+        .slice(0, 500) || DEFAULT_HANDOFF.reply,
   };
   if (handoff.enabled && handoff.keywords.length === 0) handoff.keywords = DEFAULT_HANDOFF.keywords;
 
-  await db.collection("wa_automation").updateOne(
-    { _id: "automation" } as never,
-    { $set: { rules, handoff } },
-    { upsert: true },
-  );
+  await db
+    .collection("wa_automation")
+    .updateOne({ _id: "automation" } as never, { $set: { rules, handoff } }, { upsert: true });
   return { rules: rules as KeywordRule[], handoff };
 }
 
 /** First enabled rule matching this inbound text (case-insensitive). */
-export function matchKeywordRule(text: string, rules: KeywordRule[]): { rule: KeywordRule; index: number } | null {
+export function matchKeywordRule(
+  text: string,
+  rules: KeywordRule[],
+): { rule: KeywordRule; index: number } | null {
   const t = text.trim().toLowerCase();
   if (!t) return null;
   for (let i = 0; i < rules.length; i++) {
     const r = rules[i];
     if (!r.enabled) continue;
     const hit =
-      r.match === "exact" ? t === r.keyword
-      : r.match === "starts" ? t.startsWith(r.keyword)
-      : t.includes(r.keyword);
+      r.match === "exact"
+        ? t === r.keyword
+        : r.match === "starts"
+          ? t.startsWith(r.keyword)
+          : t.includes(r.keyword);
     if (hit) return { rule: r, index: i };
   }
   return null;
@@ -124,7 +155,8 @@ export function matchesHandoff(text: string, handoff: HandoffConfig): boolean {
 
 /** Count a keyword hit (fire-and-forget analytics). */
 export async function bumpKeywordHit(db: Db, index: number): Promise<void> {
-  await db.collection("wa_automation")
+  await db
+    .collection("wa_automation")
     .updateOne({ _id: "automation" } as never, { $inc: { [`rules.${index}.hits`]: 1 } })
     .catch(() => {});
 }

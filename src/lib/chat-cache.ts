@@ -10,12 +10,19 @@ const MAX_CACHED_MSGS = 60;
 
 function read<T>(key: string): T | null {
   if (typeof window === "undefined") return null;
-  try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) as T) : null; }
-  catch { return null; }
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
 }
 function write(key: string, value: unknown) {
-  try { localStorage.setItem(key, JSON.stringify(value)); }
-  catch { /* quota / private mode — cache is best-effort */ }
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* quota / private mode — cache is best-effort */
+  }
 }
 
 export function loadChatsCache<C>(): C[] | null {
@@ -35,7 +42,11 @@ export function saveMsgsCache<M>(phone: string, messages: M[], hasMore: boolean)
   const index = (read<string[]>(INDEX_KEY) || []).filter((p) => p !== phone);
   index.unshift(phone);
   for (const evicted of index.splice(MAX_CACHED_CHATS)) {
-    try { localStorage.removeItem(MSG_PREFIX + evicted); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem(MSG_PREFIX + evicted);
+    } catch {
+      /* ignore */
+    }
   }
   write(INDEX_KEY, index);
 }

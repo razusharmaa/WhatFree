@@ -4,7 +4,13 @@
 /** Two-letter avatar initials from a display name, falling back to the last 2 phone digits. */
 export function initials(name: string, phone: string): string {
   const n = (name || "").trim();
-  if (n) return n.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  if (n)
+    return n
+      .split(/\s+/)
+      .map((w) => w[0])
+      .slice(0, 2)
+      .join("")
+      .toUpperCase();
   return phone.slice(-2);
 }
 

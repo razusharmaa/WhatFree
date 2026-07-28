@@ -15,12 +15,19 @@ function isPrivateIp(ip: string): boolean {
   if (net.isIPv4(v)) {
     const [a, b] = v.split(".").map(Number);
     return (
-      a === 0 || a === 10 || a === 127 || a === 169 && b === 254 ||
-      a === 192 && b === 168 || a === 172 && b >= 16 && b <= 31 || a >= 224
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 192 && b === 168) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      a >= 224
     );
   }
   const h = ip.toLowerCase();
-  return h === "::1" || h === "::" || h.startsWith("fc") || h.startsWith("fd") || h.startsWith("fe80");
+  return (
+    h === "::1" || h === "::" || h.startsWith("fc") || h.startsWith("fd") || h.startsWith("fe80")
+  );
 }
 
 /** Reject internal hostnames and any non-standard IP literal (decimal/octal/hex encodings). */
@@ -53,7 +60,12 @@ function pick(html: string, patterns: RegExp[]) {
 }
 
 const esc = (s: string) =>
-  s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'");
+  s
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'");
 
 export async function GET(req: Request) {
   if (!(await isAuthed())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -62,7 +74,11 @@ export async function GET(req: Request) {
 
   const raw = new URL(req.url).searchParams.get("url") || "";
   let target: URL;
-  try { target = new URL(raw); } catch { return NextResponse.json({ error: "bad url" }, { status: 400 }); }
+  try {
+    target = new URL(raw);
+  } catch {
+    return NextResponse.json({ error: "bad url" }, { status: 400 });
+  }
   if (!/^https?:$/.test(target.protocol) || isBlockedHost(target.hostname)) {
     return NextResponse.json({ error: "blocked" }, { status: 400 });
   }
@@ -74,10 +90,17 @@ export async function GET(req: Request) {
   const cache = db.collection("wa_link_previews");
   const hit = await cache.findOne({ url: raw });
   if (hit && Date.now() - new Date(hit.fetchedAt).getTime() < CACHE_MS) {
-    return NextResponse.json({ title: hit.title, description: hit.description, image: hit.image, host: target.hostname });
+    return NextResponse.json({
+      title: hit.title,
+      description: hit.description,
+      image: hit.image,
+      host: target.hostname,
+    });
   }
 
-  let title = "", description = "", image = "";
+  let title = "",
+    description = "",
+    image = "";
   try {
     const res = await fetch(raw, {
       headers: { "User-Agent": "Mozilla/5.0 (compatible; WhatsAppInbox/1.0)" },
@@ -87,29 +110,41 @@ export async function GET(req: Request) {
     const type = res.headers.get("content-type") || "";
     if (res.ok && type.includes("text/html")) {
       const html = (await res.text()).slice(0, 300000);
-      title = esc(pick(html, [
-        /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i,
-        /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i,
-        /<title[^>]*>([^<]+)<\/title>/i,
-      ])).slice(0, 120);
-      description = esc(pick(html, [
-        /<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i,
-        /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i,
-      ])).slice(0, 200);
-      image = esc(pick(html, [
-        /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i,
-        /<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i,
-      ])).slice(0, 500);
+      title = esc(
+        pick(html, [
+          /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i,
+          /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i,
+          /<title[^>]*>([^<]+)<\/title>/i,
+        ]),
+      ).slice(0, 120);
+      description = esc(
+        pick(html, [
+          /<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i,
+          /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i,
+        ]),
+      ).slice(0, 200);
+      image = esc(
+        pick(html, [
+          /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i,
+          /<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i,
+        ]),
+      ).slice(0, 500);
       if (image && !/^https?:\/\//.test(image)) {
-        try { image = new URL(image, res.url || raw).href; } catch { image = ""; }
+        try {
+          image = new URL(image, res.url || raw).href;
+        } catch {
+          image = "";
+        }
       }
     }
-  } catch { /* unreachable / slow site — cache the empty result too */ }
+  } catch {
+    /* unreachable / slow site — cache the empty result too */
+  }
 
   await cache.updateOne(
     { url: raw },
     { $set: { url: raw, title, description, image, fetchedAt: new Date().toISOString() } },
-    { upsert: true }
+    { upsert: true },
   );
   return NextResponse.json({ title, description, image, host: target.hostname });
 }

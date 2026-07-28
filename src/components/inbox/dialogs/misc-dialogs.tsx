@@ -4,7 +4,14 @@
 // edit-name form, the new-chat composer, and the fullscreen image overlay.
 // All presentational — the orchestrator owns the state and passes it in.
 import * as React from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Link2, Loader2, Send, X, MessageSquareText, ExternalLink } from "lucide-react";
@@ -16,7 +23,13 @@ import type { Hit, MediaData } from "@/components/inbox/types";
  * cursor-paginated per tab: 30 items per page, more load automatically as you
  * scroll (IntersectionObserver sentinel) - huge chats never load everything.
  */
-export function MediaLinksDialog({ open, onOpenChange, phone, onPreview, onJump }: {
+export function MediaLinksDialog({
+  open,
+  onOpenChange,
+  phone,
+  onPreview,
+  onJump,
+}: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   phone: string | null;
@@ -25,43 +38,73 @@ export function MediaLinksDialog({ open, onOpenChange, phone, onPreview, onJump 
 }) {
   type MediaItem = { id: string; src: string; caption: string; createdAt: string };
   type LinkItem = { id: string; url: string; createdAt: string };
-  type TabState<T> = { items: T[]; before: string; hasMore: boolean; total: number | null; loaded: boolean };
+  type TabState<T> = {
+    items: T[];
+    before: string;
+    hasMore: boolean;
+    total: number | null;
+    loaded: boolean;
+  };
 
   const [tab, setTab] = React.useState<"media" | "links">("media");
-  const [media, setMedia] = React.useState<TabState<MediaItem>>({ items: [], before: "", hasMore: false, total: null, loaded: false });
-  const [links, setLinks] = React.useState<TabState<LinkItem>>({ items: [], before: "", hasMore: false, total: null, loaded: false });
+  const [media, setMedia] = React.useState<TabState<MediaItem>>({
+    items: [],
+    before: "",
+    hasMore: false,
+    total: null,
+    loaded: false,
+  });
+  const [links, setLinks] = React.useState<TabState<LinkItem>>({
+    items: [],
+    before: "",
+    hasMore: false,
+    total: null,
+    loaded: false,
+  });
   const busyRef = React.useRef(false);
   const listRef = React.useRef<HTMLDivElement>(null);
   const sentinelRef = React.useRef<HTMLDivElement>(null);
 
-  const loadPage = React.useCallback(async (which: "media" | "links", reset = false) => {
-    if (!phone || busyRef.current) return;
-    busyRef.current = true;
-    try {
-      const before = reset ? "" : which === "media" ? media.before : links.before;
-      const res = await fetch(
-        `/api/chats/${encodeURIComponent(phone)}/media?tab=${which}${before ? `&before=${encodeURIComponent(before)}` : ""}`,
-      );
-      const d = await res.json();
-      const next = { before: (d.nextBefore as string) || "", hasMore: !!d.hasMore, loaded: true };
-      if (which === "media") {
-        setMedia((p) => {
-          const base = reset ? [] : p.items;
-          const have = new Set(base.map((i) => i.id));
-          return { ...next, total: d.total ?? p.total, items: [...base, ...((d.items || []) as MediaItem[]).filter((i) => !have.has(i.id))] };
-        });
-      } else {
-        setLinks((p) => {
-          const base = reset ? [] : p.items;
-          const have = new Set(base.map((i) => i.url)); // dedupe repeated URLs across pages
-          return { ...next, total: d.total ?? p.total, items: [...base, ...((d.items || []) as LinkItem[]).filter((i) => !have.has(i.url))] };
-        });
+  const loadPage = React.useCallback(
+    async (which: "media" | "links", reset = false) => {
+      if (!phone || busyRef.current) return;
+      busyRef.current = true;
+      try {
+        const before = reset ? "" : which === "media" ? media.before : links.before;
+        const res = await fetch(
+          `/api/chats/${encodeURIComponent(phone)}/media?tab=${which}${before ? `&before=${encodeURIComponent(before)}` : ""}`,
+        );
+        const d = await res.json();
+        const next = { before: (d.nextBefore as string) || "", hasMore: !!d.hasMore, loaded: true };
+        if (which === "media") {
+          setMedia((p) => {
+            const base = reset ? [] : p.items;
+            const have = new Set(base.map((i) => i.id));
+            return {
+              ...next,
+              total: d.total ?? p.total,
+              items: [...base, ...((d.items || []) as MediaItem[]).filter((i) => !have.has(i.id))],
+            };
+          });
+        } else {
+          setLinks((p) => {
+            const base = reset ? [] : p.items;
+            const have = new Set(base.map((i) => i.url)); // dedupe repeated URLs across pages
+            return {
+              ...next,
+              total: d.total ?? p.total,
+              items: [...base, ...((d.items || []) as LinkItem[]).filter((i) => !have.has(i.url))],
+            };
+          });
+        }
+      } catch {
+        /* transient */
+      } finally {
+        busyRef.current = false;
       }
-    } catch { /* transient */ } finally {
-      busyRef.current = false;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phone, media.before, links.before]);
+    },
+    [phone, media.before, links.before],
+  );
 
   // Opening (or switching chats) starts fresh; each tab lazy-loads on first visit.
   React.useEffect(() => {
@@ -84,7 +127,9 @@ export function MediaLinksDialog({ open, onOpenChange, phone, onPreview, onJump 
     const el = sentinelRef.current;
     if (!el) return;
     const io = new IntersectionObserver(
-      (entries) => { if (entries[0].isIntersecting) loadPage(tab); },
+      (entries) => {
+        if (entries[0].isIntersecting) loadPage(tab);
+      },
       { root: listRef.current, rootMargin: "200px" },
     );
     io.observe(el);
@@ -116,7 +161,9 @@ export function MediaLinksDialog({ open, onOpenChange, phone, onPreview, onJump 
             <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>
           ) : tab === "media" ? (
             media.items.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">No photos in this chat.</p>
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                No photos in this chat.
+              </p>
             ) : (
               <div className="grid grid-cols-3 gap-1.5">
                 {media.items.map((im) => (
@@ -154,8 +201,12 @@ export function MediaLinksDialog({ open, onOpenChange, phone, onPreview, onJump 
                 >
                   <Link2 className="h-4 w-4 shrink-0 text-[#00a884]" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[#027eb5] dark:text-[#53bdeb]">{l.url}</span>
-                    <span className="block text-[10px] text-muted-foreground">{timeShort(l.createdAt)} · tap to show in chat</span>
+                    <span className="block truncate text-[#027eb5] dark:text-[#53bdeb]">
+                      {l.url}
+                    </span>
+                    <span className="block text-[10px] text-muted-foreground">
+                      {timeShort(l.createdAt)} · tap to show in chat
+                    </span>
                   </span>
                   <a
                     href={l.url}
@@ -187,7 +238,13 @@ export function MediaLinksDialog({ open, onOpenChange, phone, onPreview, onJump 
   );
 }
 /** Edit the inbox-only display name for a contact. */
-export function EditNameDialog({ open, onOpenChange, value, onChange, onSave }: {
+export function EditNameDialog({
+  open,
+  onOpenChange,
+  value,
+  onChange,
+  onSave,
+}: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   value: string;
@@ -208,11 +265,17 @@ export function EditNameDialog({ open, onOpenChange, value, onChange, onSave }: 
           placeholder="e.g. Raju — VIP reseller"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") onSave(); }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") onSave();
+          }}
         />
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={onSave} className="bg-[#00a884] hover:bg-[#008f72]">Save</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button onClick={onSave} className="bg-[#00a884] hover:bg-[#008f72]">
+            Save
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -220,7 +283,16 @@ export function EditNameDialog({ open, onOpenChange, value, onChange, onSave }: 
 }
 
 /** Start a brand-new conversation with any number. */
-export function NewChatDialog({ open, onOpenChange, phone, onPhone, text, onText, sending, onSend }: {
+export function NewChatDialog({
+  open,
+  onOpenChange,
+  phone,
+  onPhone,
+  text,
+  onText,
+  sending,
+  onSend,
+}: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   phone: string;
@@ -236,11 +308,16 @@ export function NewChatDialog({ open, onOpenChange, phone, onPhone, text, onText
         <DialogHeader>
           <DialogTitle>New chat</DialogTitle>
           <DialogDescription>
-            Send a WhatsApp message to any number (with country code). If they haven&apos;t
-            messaged you within 24h, WhatsApp may require an approved template instead.
+            Send a WhatsApp message to any number (with country code). If they haven&apos;t messaged
+            you within 24h, WhatsApp may require an approved template instead.
           </DialogDescription>
         </DialogHeader>
-        <Input placeholder="Number with country code, e.g. 9779812345678" value={phone} onChange={(e) => onPhone(e.target.value)} inputMode="tel" />
+        <Input
+          placeholder="Number with country code, e.g. 9779812345678"
+          value={phone}
+          onChange={(e) => onPhone(e.target.value)}
+          inputMode="tel"
+        />
         <textarea
           placeholder="Message…"
           value={text}
@@ -249,13 +326,16 @@ export function NewChatDialog({ open, onOpenChange, phone, onPhone, text, onText
           className="w-full resize-none rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]"
         />
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
           <Button
             onClick={onSend}
             disabled={sending || phone.replace(/[^\d]/g, "").length < 8 || !text.trim()}
             className="gap-1.5 bg-[#00a884] hover:bg-[#008f72]"
           >
-            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Send
+            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{" "}
+            Send
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -264,7 +344,15 @@ export function NewChatDialog({ open, onOpenChange, phone, onPhone, text, onText
 }
 
 /** Preview + caption an image before sending it to the open chat. Open when `pending` is set. */
-export function ImageConfirmDialog({ pending, caption, onCaption, sending, chatName, onCancel, onSend }: {
+export function ImageConfirmDialog({
+  pending,
+  caption,
+  onCaption,
+  sending,
+  chatName,
+  onCancel,
+  onSend,
+}: {
   pending: { file: File; url: string } | null;
   caption: string;
   onCaption: (v: string) => void;
@@ -274,26 +362,44 @@ export function ImageConfirmDialog({ pending, caption, onCaption, sending, chatN
   onSend: () => void;
 }) {
   return (
-    <Dialog open={!!pending} onOpenChange={(o) => { if (!o) onCancel(); }}>
+    <Dialog
+      open={!!pending}
+      onOpenChange={(o) => {
+        if (!o) onCancel();
+      }}
+    >
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Send image to {chatName}?</DialogTitle>
         </DialogHeader>
         {pending && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={pending.url} alt="to send" className="max-h-72 w-full rounded-lg bg-black/5 object-contain" />
+          <img
+            src={pending.url}
+            alt="to send"
+            className="max-h-72 w-full rounded-lg bg-black/5 object-contain"
+          />
         )}
         <Input
           placeholder="Add a caption (optional)…"
           value={caption}
           onChange={(e) => onCaption(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") onSend(); }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") onSend();
+          }}
           className="rounded-xl"
         />
         <DialogFooter>
-          <Button variant="outline" onClick={onCancel} disabled={sending}>Cancel</Button>
-          <Button onClick={onSend} disabled={sending} className="gap-1.5 bg-[#00a884] hover:bg-[#008f72]">
-            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Send
+          <Button variant="outline" onClick={onCancel} disabled={sending}>
+            Cancel
+          </Button>
+          <Button
+            onClick={onSend}
+            disabled={sending}
+            className="gap-1.5 bg-[#00a884] hover:bg-[#008f72]"
+          >
+            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{" "}
+            Send
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -305,14 +411,22 @@ export function ImageConfirmDialog({ pending, caption, onCaption, sending, chatN
 export function ImagePreviewOverlay({ src, onClose }: { src: string | null; onClose: () => void }) {
   React.useEffect(() => {
     if (!src) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [src, onClose]);
   if (!src) return null;
   return (
-    <div onClick={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
-      <button className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white" aria-label="Close">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+    >
+      <button
+        className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white"
+        aria-label="Close"
+      >
         <X className="h-6 w-6" />
       </button>
       {/* eslint-disable-next-line @next/next/no-img-element */}

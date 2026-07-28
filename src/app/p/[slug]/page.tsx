@@ -60,9 +60,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const baseUrl = await getBaseUrl();
   const title = product.seoTitle || `${product.name} — ${displayPrice(product)}`;
   // Markers like *bold* must never leak into a link preview — strip to plain.
-  const description = product.seoDescription
-    || waToPlain(product.description).slice(0, 200)
-    || `Order ${product.name} on WhatsApp.`;
+  const description =
+    product.seoDescription ||
+    waToPlain(product.description).slice(0, 200) ||
+    `Order ${product.name} on WhatsApp.`;
   const image = product.imageUrl || product.images[0] || "";
 
   return {
@@ -113,9 +114,7 @@ export default async function PublicProductPage({ params }: Props) {
       "@type": "Offer",
       price: String(product.price),
       priceCurrency: product.currency,
-      availability: pub.inStock
-        ? "https://schema.org/InStock"
-        : "https://schema.org/OutOfStock",
+      availability: pub.inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       url: `${baseUrl}/p/${product.slug || product.id}`,
       seller: { "@type": "Organization", name: cfg.appName },
     },
@@ -129,11 +128,7 @@ export default async function PublicProductPage({ params }: Props) {
         // the tag — neutralise the sequence before it reaches the DOM.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
-      <PublicProductView
-        product={pub}
-        businessNumber={cfg.businessNumber}
-        appName={cfg.appName}
-      />
+      <PublicProductView product={pub} businessNumber={cfg.businessNumber} appName={cfg.appName} />
     </>
   );
 }

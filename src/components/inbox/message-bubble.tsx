@@ -4,7 +4,18 @@
 // link-preview cards, delivery ticks, and the chat bubble itself (with the
 // long-press / swipe gestures real WhatsApp uses).
 import * as React from "react";
-import { Reply, Forward, Check, CheckCheck, AlertCircle, CheckCircle2, ChevronDown, Bot, FileText, Download } from "lucide-react";
+import {
+  Reply,
+  Forward,
+  Check,
+  CheckCheck,
+  AlertCircle,
+  CheckCircle2,
+  ChevronDown,
+  Bot,
+  FileText,
+  Download,
+} from "lucide-react";
 import { VoicePlayer } from "@/components/inbox/voice-player";
 import { URL_RE, firstUrl } from "@/lib/format";
 import type { Msg, MsgAction } from "./types";
@@ -75,23 +86,14 @@ function LinkPreview({ url }: { url: string }) {
     >
       {og.image && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={og.image}
-          alt=""
-          className="max-h-40 w-full object-cover"
-          loading="lazy"
-        />
+        <img src={og.image} alt="" className="max-h-40 w-full object-cover" loading="lazy" />
       )}
       <div className="px-2 py-1.5">
         {og.title && (
-          <p className="line-clamp-2 text-[13px] font-medium leading-snug">
-            {og.title}
-          </p>
+          <p className="line-clamp-2 text-[13px] font-medium leading-snug">{og.title}</p>
         )}
         {og.description && (
-          <p className="line-clamp-2 text-[11.5px] text-muted-foreground">
-            {og.description}
-          </p>
+          <p className="line-clamp-2 text-[11.5px] text-muted-foreground">{og.description}</p>
         )}
         <p className="text-[11px] text-muted-foreground/80">{og.host}</p>
       </div>
@@ -101,10 +103,8 @@ function LinkPreview({ url }: { url: string }) {
 
 /** WhatsApp-style delivery ticks: ✓ sent, ✓✓ delivered, blue ✓✓ read, red ! failed. */
 export function Ticks({ m }: { m: Msg }) {
-  if (m.status === "failed")
-    return <AlertCircle className="inline h-3.5 w-3.5 text-red-500" />;
-  if (m.status === "read")
-    return <CheckCheck className="inline h-3.5 w-3.5 text-[#53bdeb]" />;
+  if (m.status === "failed") return <AlertCircle className="inline h-3.5 w-3.5 text-red-500" />;
+  if (m.status === "read") return <CheckCheck className="inline h-3.5 w-3.5 text-[#53bdeb]" />;
   if (m.status === "delivered")
     return <CheckCheck className="inline h-3.5 w-3.5 text-muted-foreground" />;
   return <Check className="inline h-3.5 w-3.5 text-muted-foreground" />;
@@ -150,7 +150,10 @@ export function MessageBubble({
   }>({ x: 0, y: 0, horizontal: null, timer: null });
   const src = m.type === "image" || m.type === "sticker" ? imgSrc(m) : "";
   const linkUrl = m.type === "text" ? firstUrl(m.text) : "";
-  const fileUrl = (m.type === "document" || m.type === "audio" || m.type === "video") && m.mediaId ? `/api/media/${m.mediaId}` : "";
+  const fileUrl =
+    (m.type === "document" || m.type === "audio" || m.type === "video") && m.mediaId
+      ? `/api/media/${m.mediaId}`
+      : "";
 
   // Private team note (#4): a distinct amber card, clearly not a WhatsApp
   // message. Right-click / long-press still opens the action menu (copy/delete);
@@ -163,20 +166,39 @@ export function MessageBubble({
         className={`${animate ? "msg-in" : ""} ${flash ? "msg-flash" : ""} mt-2 flex justify-center ${selectMode ? "cursor-pointer" : ""} transition-all duration-200 ${deleting ? "scale-90 opacity-0" : ""}`}
       >
         <div
-          onContextMenu={(e) => { e.preventDefault(); if (!selectMode) onAction("menu", m); }}
-          onTouchStart={() => {
-            touch.current.timer = setTimeout(() => { touch.current.timer = null; onAction("menu", m); }, 450);
+          onContextMenu={(e) => {
+            e.preventDefault();
+            if (!selectMode) onAction("menu", m);
           }}
-          onTouchEnd={() => { if (touch.current.timer) { clearTimeout(touch.current.timer); touch.current.timer = null; } }}
-          onTouchMove={() => { if (touch.current.timer) { clearTimeout(touch.current.timer); touch.current.timer = null; } }}
+          onTouchStart={() => {
+            touch.current.timer = setTimeout(() => {
+              touch.current.timer = null;
+              onAction("menu", m);
+            }, 450);
+          }}
+          onTouchEnd={() => {
+            if (touch.current.timer) {
+              clearTimeout(touch.current.timer);
+              touch.current.timer = null;
+            }
+          }}
+          onTouchMove={() => {
+            if (touch.current.timer) {
+              clearTimeout(touch.current.timer);
+              touch.current.timer = null;
+            }
+          }}
           className={`max-w-[85%] select-none rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 shadow-sm dark:border-amber-500/30 dark:bg-amber-950/40 md:max-w-[65%] ${isSelected ? "ring-2 ring-[#00a884]/50" : ""}`}
         >
           <p className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
             📝 Private note · {m.author || "team"}
           </p>
-          <p className="whitespace-pre-wrap text-sm text-amber-900 wrap-anywhere dark:text-amber-100/90">{m.text}</p>
+          <p className="whitespace-pre-wrap text-sm text-amber-900 wrap-anywhere dark:text-amber-100/90">
+            {m.text}
+          </p>
           <p className="mt-0.5 text-right text-[10px] text-amber-700/60 dark:text-amber-400/50">
-            {new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · team only
+            {new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} ·
+            team only
           </p>
         </div>
       </div>
@@ -209,10 +231,7 @@ export function MessageBubble({
     const ddx = t.clientX - touch.current.x,
       ddy = t.clientY - touch.current.y;
     if (Math.abs(ddx) > 10 || Math.abs(ddy) > 10) clearTimer();
-    if (
-      touch.current.horizontal === null &&
-      (Math.abs(ddx) > 12 || Math.abs(ddy) > 12)
-    )
+    if (touch.current.horizontal === null && (Math.abs(ddx) > 12 || Math.abs(ddy) > 12))
       touch.current.horizontal = Math.abs(ddx) > Math.abs(ddy) * 1.4;
     if (touch.current.horizontal) setDx(Math.max(-96, Math.min(96, ddx)));
   };
@@ -345,7 +364,12 @@ export function MessageBubble({
         {/* Video: streams from the media proxy; a corner button forces a real download */}
         {m.type === "video" && fileUrl && (
           <div className="group relative mb-1 w-[330px] max-w-full">
-            <video controls preload="metadata" src={fileUrl} className="max-h-[440px] w-full rounded-md bg-black/20" />
+            <video
+              controls
+              preload="metadata"
+              src={fileUrl}
+              className="max-h-[440px] w-full rounded-md bg-black/20"
+            />
             <a
               href={`${fileUrl}?dl=1`}
               download={m.filename || "video"}
@@ -373,10 +397,14 @@ export function MessageBubble({
                 <FileText className="h-5 w-5" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{m.filename || "Document"}</span>
+                <span className="block truncate text-sm font-medium">
+                  {m.filename || "Document"}
+                </span>
                 {m.fileSize > 0 && (
                   <span className="block text-[11px] text-muted-foreground">
-                    {m.fileSize < 1024 * 1024 ? `${Math.max(1, Math.round(m.fileSize / 1024))} KB` : `${(m.fileSize / 1024 / 1024).toFixed(1)} MB`}
+                    {m.fileSize < 1024 * 1024
+                      ? `${Math.max(1, Math.round(m.fileSize / 1024))} KB`
+                      : `${(m.fileSize / 1024 / 1024).toFixed(1)} MB`}
                   </span>
                 )}
               </span>
@@ -399,14 +427,18 @@ export function MessageBubble({
         {m.buttons && m.buttons.length > 0 && (
           <span className="mb-1 mt-0.5 flex flex-wrap gap-1.5 px-1">
             {m.buttons.map((b, i) => (
-              <span key={i} className="rounded-full border border-[#00a884]/40 px-2.5 py-1 text-xs font-medium text-[#008069] dark:text-[#25d366]">
+              <span
+                key={i}
+                className="rounded-full border border-[#00a884]/40 px-2.5 py-1 text-xs font-medium text-[#008069] dark:text-[#25d366]"
+              >
                 {b}
               </span>
             ))}
           </span>
         )}
         {linkUrl && <LinkPreview url={linkUrl} />}
-        {(m.type === "text" || m.type === "other" ||
+        {(m.type === "text" ||
+          m.type === "other" ||
           (m.type === "image" && m.text && m.text !== "📷 Photo") ||
           (m.type === "video" && m.text && m.text !== "🎥 Video")) && (
           <span className="wrap-anywhere whitespace-pre-wrap px-1 text-[16px] leading-[1.35] tracking-[-0.01em] wrap-anywhere md:text-[14.5px] md:leading-[1.4]">

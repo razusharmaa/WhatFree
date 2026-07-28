@@ -36,11 +36,18 @@ export function normPhone(raw: string): string {
 
 /** Attribute keys: short, lowercase, url-safe — safe to use as {{variables}}. */
 export function normAttrKey(raw: string): string {
-  return String(raw || "").trim().toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_-]/g, "").slice(0, 24);
+  return String(raw || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "_")
+    .replace(/[^a-z0-9_-]/g, "")
+    .slice(0, 24);
 }
 
 function normAttrValue(raw: unknown): string {
-  return String(raw ?? "").trim().slice(0, 120);
+  return String(raw ?? "")
+    .trim()
+    .slice(0, 120);
 }
 
 /** Merge chat activity + settings into the full contact list (in memory — fine into the thousands). */
@@ -53,8 +60,21 @@ async function allContacts(db: Db): Promise<Contact[]> {
     // Project only the CRM fields. These docs also carry bot/workflow state and
     // per-chat scratch data, which would otherwise be pulled over the wire for
     // every contact on every list request.
-    db.collection("wa_settings")
-      .find({}, { projection: { phone: 1, customName: 1, labels: 1, attributes: 1, optedOut: 1, blocked: 1 } })
+    db
+      .collection("wa_settings")
+      .find(
+        {},
+        {
+          projection: {
+            phone: 1,
+            customName: 1,
+            labels: 1,
+            attributes: 1,
+            optedOut: 1,
+            blocked: 1,
+          },
+        },
+      )
       .toArray(),
   ]);
   const nameMap = new Map([...actMap].map(([phone, a]) => [phone, a.name]));
@@ -94,25 +114,34 @@ export type ContactQuery = {
 };
 
 /** Search / filter / sort / paginate the contact list. */
-export async function listContacts(query: ContactQuery): Promise<{ contacts: Contact[]; total: number }> {
+export async function listContacts(
+  query: ContactQuery,
+): Promise<{ contacts: Contact[]; total: number }> {
   const db = await getDb();
   let list = await allContacts(db);
 
   const q = (query.q || "").trim().toLowerCase();
   if (q) {
-    list = list.filter((c) =>
-      c.name.toLowerCase().includes(q) || c.phone.includes(q) ||
-      Object.values(c.attributes).some((v) => v.toLowerCase().includes(q)),
+    list = list.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.phone.includes(q) ||
+        Object.values(c.attributes).some((v) => v.toLowerCase().includes(q)),
     );
   }
   if (query.label === "none") list = list.filter((c) => c.labels.length === 0);
   else if (query.label) list = list.filter((c) => c.labels.includes(query.label!));
 
   const sort = query.sort || "recent";
-  list.sort((a, b) =>
-    sort === "name" ? (a.name || a.phone).localeCompare(b.name || b.phone)
-    : sort === "messages" ? b.messages - a.messages
-    : (a.lastAt < b.lastAt ? 1 : -1), // recent (never-chatted imports sink last)
+  list.sort(
+    (a, b) =>
+      sort === "name"
+        ? (a.name || a.phone).localeCompare(b.name || b.phone)
+        : sort === "messages"
+          ? b.messages - a.messages
+          : a.lastAt < b.lastAt
+            ? 1
+            : -1, // recent (never-chatted imports sink last)
   );
 
   const per = Math.min(Math.max(query.per || 50, 10), 200);
@@ -148,7 +177,9 @@ export async function updateContact(
   if (patch.customName !== undefined) set.customName = String(patch.customName).trim().slice(0, 60);
 
   if (patch.setAttrs) {
-    const existing = await db.collection("wa_settings").findOne({ phone: p }, { projection: { attributes: 1 } });
+    const existing = await db
+      .collection("wa_settings")
+      .findOne({ phone: p }, { projection: { attributes: 1 } });
     const current = (existing?.attributes as Record<string, string>) || {};
     let count = Object.keys(current).length;
     for (const [rawKey, rawVal] of Object.entries(patch.setAttrs)) {
@@ -156,7 +187,8 @@ export async function updateContact(
       if (!key) return "Attribute names can only use letters, numbers, _ and -";
       const val = normAttrValue(rawVal);
       if (!val) return "Attribute value can't be empty";
-      if (!(key in current) && count >= ATTR_LIMIT) return `A contact can have at most ${ATTR_LIMIT} attributes`;
+      if (!(key in current) && count >= ATTR_LIMIT)
+        return `A contact can have at most ${ATTR_LIMIT} attributes`;
       if (!(key in current)) count++;
       set[`attributes.${key}`] = val;
     }
@@ -193,7 +225,9 @@ export async function importContacts(
   const col = db.collection("wa_settings");
 
   const seen = new Set<string>();
-  let imported = 0, updated = 0, invalid = 0;
+  let imported = 0,
+    updated = 0,
+    invalid = 0;
 
   const batch = rows.slice(0, 5000);
   // "Already known?" is only ever asked about the phones in THIS batch, so scope
@@ -210,11 +244,16 @@ export async function importContacts(
   const ops: import("mongodb").AnyBulkWriteOperation[] = [];
   for (const row of batch) {
     const phone = normPhone(row.phone);
-    if (!phone || seen.has(phone)) { invalid++; continue; }
+    if (!phone || seen.has(phone)) {
+      invalid++;
+      continue;
+    }
     seen.add(phone);
 
     const set: Record<string, unknown> = { phone };
-    const name = String(row.name || "").trim().slice(0, 60);
+    const name = String(row.name || "")
+      .trim()
+      .slice(0, 60);
     if (name) set.customName = name;
     for (const [k, v] of Object.entries(row.attributes || {})) {
       const key = normAttrKey(k);
@@ -232,7 +271,8 @@ export async function importContacts(
         upsert: true,
       },
     });
-    if (existing.has(phone) || chatted.has(phone)) updated++; else imported++;
+    if (existing.has(phone) || chatted.has(phone)) updated++;
+    else imported++;
   }
 
   if (ops.length > 0) await col.bulkWrite(ops as never, { ordered: false });
@@ -246,15 +286,17 @@ export function contactsToCsv(contacts: Contact[], labelNames: Map<string, strin
   const header = ["phone", "name", "labels", "opted_out", "messages", "last_activity", ...attrKeys];
   const lines = [header.join(",")];
   for (const c of contacts) {
-    lines.push([
-      c.phone,
-      esc(c.name),
-      esc(c.labels.map((id) => labelNames.get(id) || id).join("; ")),
-      c.optedOut ? "yes" : "no",
-      String(c.messages),
-      c.lastAt ? c.lastAt.slice(0, 10) : "",
-      ...attrKeys.map((k) => esc(c.attributes[k] || "")),
-    ].join(","));
+    lines.push(
+      [
+        c.phone,
+        esc(c.name),
+        esc(c.labels.map((id) => labelNames.get(id) || id).join("; ")),
+        c.optedOut ? "yes" : "no",
+        String(c.messages),
+        c.lastAt ? c.lastAt.slice(0, 10) : "",
+        ...attrKeys.map((k) => esc(c.attributes[k] || "")),
+      ].join(","),
+    );
   }
   return lines.join("\n");
 }

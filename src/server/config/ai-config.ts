@@ -34,7 +34,9 @@ const DEFAULTS: AiConfig = {
 // Reads the saved config. If none is saved yet, falls back to the legacy env
 // var (N8N_FORWARD_URL) so existing deployments keep working with zero changes.
 export async function getAiConfig(db: Db): Promise<AiConfig> {
-  const saved = (await db.collection("wa_config").findOne({ _id: "ai" as never })) as Partial<AiConfig> | null;
+  const saved = (await db
+    .collection("wa_config")
+    .findOne({ _id: "ai" as never })) as Partial<AiConfig> | null;
   if (saved && saved.mode) {
     return { ...DEFAULTS, ...saved, mode: saved.mode };
   }
@@ -43,11 +45,17 @@ export async function getAiConfig(db: Db): Promise<AiConfig> {
 }
 
 export function sanitizeAiConfig(input: Partial<AiConfig>): AiConfig {
-  const mode: AiMode = ["off", "n8n", "webhook", "direct"].includes(input.mode as string) ? (input.mode as AiMode) : "off";
+  const mode: AiMode = ["off", "n8n", "webhook", "direct"].includes(input.mode as string)
+    ? (input.mode as AiMode)
+    : "off";
   return {
     mode,
-    url: String(input.url || "").trim().slice(0, 2000),
-    authHeader: String(input.authHeader || "").trim().slice(0, 2000),
+    url: String(input.url || "")
+      .trim()
+      .slice(0, 2000),
+    authHeader: String(input.authHeader || "")
+      .trim()
+      .slice(0, 2000),
     fallback: String(input.fallback ?? DEFAULTS.fallback).slice(0, 1000),
     sendFallbackOnError: input.sendFallbackOnError !== false,
     timeoutMs: Math.min(60000, Math.max(3000, Number(input.timeoutMs) || DEFAULTS.timeoutMs)),
@@ -57,7 +65,10 @@ export function sanitizeAiConfig(input: Partial<AiConfig>): AiConfig {
 // Calls the configured AI backend and returns the reply text ("" = no reply).
 // Sends a rich payload so any integration can read what it needs; accepts the
 // reply under output / reply / text / message, or a raw string body.
-export async function askAi(cfg: AiConfig, payload: { from: string; name: string; text: string; wamid: string }): Promise<string> {
+export async function askAi(
+  cfg: AiConfig,
+  payload: { from: string; name: string; text: string; wamid: string },
+): Promise<string> {
   if (cfg.mode === "off" || !cfg.url) return "";
   try {
     const res = await fetch(cfg.url, {
@@ -75,7 +86,9 @@ export async function askAi(cfg: AiConfig, payload: { from: string; name: string
       const r = d?.output ?? d?.reply ?? d?.text ?? d?.message ?? "";
       return String(typeof r === "object" ? "" : r).trim();
     }
-    return String(await res.text().catch(() => "")).trim().slice(0, 4000);
+    return String(await res.text().catch(() => ""))
+      .trim()
+      .slice(0, 4000);
   } catch {
     return ""; // caller decides whether to send the fallback
   }
@@ -94,7 +107,11 @@ export type DirectAiResult = {
 };
 
 /** Build the shared "how to behave" instructions: business rules + knowledge + template menu. */
-async function buildSystemPrompt(appName: string, provider: Awaited<ReturnType<typeof getAiProviderConfig>>, customerText: string) {
+async function buildSystemPrompt(
+  appName: string,
+  provider: Awaited<ReturnType<typeof getAiProviderConfig>>,
+  customerText: string,
+) {
   const appCfg = await getAppConfig();
   const rules = appCfg.aiAgentRules.trim();
   const context = provider.knowledgeBaseOn ? await retrieveKnowledgeContext(customerText) : "";
@@ -102,9 +119,12 @@ async function buildSystemPrompt(appName: string, provider: Awaited<ReturnType<t
 
   let system = `You are a helpful WhatsApp assistant for ${appName || "this business"}. Answer the customer's message naturally and concisely (a few sentences max).`;
   if (rules) system += `\n\nRules you must always follow:\n${rules}`;
-  if (context) system += `\n\nUse ONLY the knowledge below when it's relevant to the question. If it doesn't cover the question, say you'll check and have a team member follow up — never invent details.\n\nKnowledge:\n${context}`;
+  if (context)
+    system += `\n\nUse ONLY the knowledge below when it's relevant to the question. If it doesn't cover the question, say you'll check and have a team member follow up — never invent details.\n\nKnowledge:\n${context}`;
   if (templates.length > 0) {
-    const catalog = templates.map((t) => `- ${t.shortcut}: ${t.title}${t.text ? " — " + t.text.slice(0, 150) : ""}`).join("\n");
+    const catalog = templates
+      .map((t) => `- ${t.shortcut}: ${t.title}${t.text ? " — " + t.text.slice(0, 150) : ""}`)
+      .join("\n");
     system += `\n\nYou may send one of these pre-approved templates INSTEAD of writing your own reply, when it is a clean, confident match for what the customer wants. To do that, reply with EXACTLY this and nothing else (no extra words): TEMPLATE: <shortcut>\nOtherwise just answer normally in your own words.\n\nAvailable templates:\n${catalog}`;
   }
   return system;
@@ -118,14 +138,19 @@ async function buildSystemPrompt(appName: string, provider: Awaited<ReturnType<t
  */
 async function buildConversationTranscript(phone: string, turns: number): Promise<string> {
   const db = await getDb();
-  const docs = await db.collection("wachats")
+  const docs = await db
+    .collection("wachats")
     .find({ phone, type: { $ne: "note" } })
     .sort({ createdAt: -1 })
     .limit(turns)
     .project({ direction: 1, by: 1, text: 1 })
     .toArray();
-  return docs.reverse()
-    .map((m) => `${m.direction === "in" ? "Customer" : m.by === "admin" ? "Agent" : "You"}: ${String(m.text || "").slice(0, 300)}`)
+  return docs
+    .reverse()
+    .map(
+      (m) =>
+        `${m.direction === "in" ? "Customer" : m.by === "admin" ? "Agent" : "You"}: ${String(m.text || "").slice(0, 300)}`,
+    )
     .join("\n");
 }
 
@@ -136,7 +161,12 @@ async function buildConversationTranscript(phone: string, turns: number): Promis
  * send an approved template instead of writing free text. Returns an empty
  * result on any failure; the caller's existing fallback-text logic takes over.
  */
-export async function askDirectAi(payload: { from: string; name: string; text: string; wamid: string }): Promise<DirectAiResult> {
+export async function askDirectAi(payload: {
+  from: string;
+  name: string;
+  text: string;
+  wamid: string;
+}): Promise<DirectAiResult> {
   const provider = await getAiProviderConfig();
   if (!provider.apiKey) return { text: "", templateId: "" };
 
@@ -148,7 +178,8 @@ export async function askDirectAi(payload: { from: string; name: string; text: s
   let user = payload.text.slice(0, 2000);
   if (provider.memoryOn) {
     const transcript = await buildConversationTranscript(payload.from, provider.memoryTurns);
-    if (transcript) user = `Conversation so far (oldest to newest):\n${transcript}\n\nRespond to the customer's LAST message above.`;
+    if (transcript)
+      user = `Conversation so far (oldest to newest):\n${transcript}\n\nRespond to the customer's LAST message above.`;
   }
 
   const r = await callDirectLlm(provider, system, user);

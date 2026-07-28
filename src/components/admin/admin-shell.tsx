@@ -8,9 +8,18 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel,
-  SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem,
-  SidebarProvider, SidebarTrigger,
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
@@ -19,20 +28,41 @@ import { ConfigProvider } from "@/components/admin/config-provider";
 import { docHrefFor } from "@/lib/doc-links";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
-  LayoutDashboard, MessageCircle, Image as ImageIcon, Palette, Bell, KeyRound,
-  Link2, Users, ArrowLeft, SlidersHorizontal, Route, Zap, Sparkles, FileText,
-  ToggleRight, ClipboardList, CalendarClock, QrCode, Globe, BarChart3,
-  ShieldCheck, BookOpen,
+  LayoutDashboard,
+  MessageCircle,
+  Image as ImageIcon,
+  Palette,
+  Bell,
+  KeyRound,
+  Link2,
+  Users,
+  ArrowLeft,
+  SlidersHorizontal,
+  Route,
+  Zap,
+  Sparkles,
+  FileText,
+  ToggleRight,
+  ClipboardList,
+  CalendarClock,
+  QrCode,
+  Globe,
+  BarChart3,
+  ShieldCheck,
+  BookOpen,
 } from "lucide-react";
 
 type Item = { title: string; href: string; icon: React.ReactNode };
 type NavGroup = { label: string; items: Item[] };
 
 const ADMIN_NAV: NavGroup[] = [
-  { label: "", items: [
-    { title: "Overview", href: "/admin", icon: <LayoutDashboard /> },
-    { title: "Analytics", href: "/admin/analytics", icon: <BarChart3 /> },
-  ] },
+  {
+    label: "",
+    items: [
+      { title: "Overview", href: "/admin", icon: <LayoutDashboard /> },
+      { title: "Analytics", href: "/admin/analytics", icon: <BarChart3 /> },
+    ],
+  },
   {
     label: "Essential",
     items: [
@@ -85,9 +115,7 @@ const ADMIN_NAV: NavGroup[] = [
   },
   {
     label: "Help",
-    items: [
-      { title: "Documentation", href: "/docs", icon: <BookOpen /> },
-    ],
+    items: [{ title: "Documentation", href: "/docs", icon: <BookOpen /> }],
   },
 ];
 
@@ -113,9 +141,7 @@ const EDITOR_NAV: NavGroup[] = [
   },
   {
     label: "Help",
-    items: [
-      { title: "Documentation", href: "/docs", icon: <BookOpen /> },
-    ],
+    items: [{ title: "Documentation", href: "/docs", icon: <BookOpen /> }],
   },
 ];
 
@@ -141,7 +167,13 @@ const TITLES: Record<string, string> = {
   "/admin/audit": "Audit log",
 };
 
-export function AdminShell({ role, children }: { role: "agent" | "editor" | "admin"; children: React.ReactNode }) {
+export function AdminShell({
+  role,
+  children,
+}: {
+  role: "agent" | "editor" | "admin";
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const nav = role === "admin" ? ADMIN_NAV : EDITOR_NAV;
@@ -172,7 +204,11 @@ export function AdminShell({ role, children }: { role: "agent" | "editor" | "adm
                 <SidebarMenu>
                   {g.items.map((it) => (
                     <SidebarMenuItem key={it.href}>
-                      <SidebarMenuButton isActive={pathname === it.href} tooltip={it.title} render={<Link href={it.href} />}>
+                      <SidebarMenuButton
+                        isActive={pathname === it.href}
+                        tooltip={it.title}
+                        render={<Link href={it.href} />}
+                      >
                         {it.icon}
                         <span>{it.title}</span>
                       </SidebarMenuButton>
@@ -198,7 +234,10 @@ export function AdminShell({ role, children }: { role: "agent" | "editor" | "adm
         <SidebarInset className="min-w-0 bg-[#f0f2f5] dark:bg-[#0b141a]">
           <header className="flex h-14 shrink-0 items-center gap-2 border-b border-black/5 bg-[#008069] px-4 text-white dark:border-[#222d34] dark:bg-[#202c33]">
             <SidebarTrigger className="-ml-1 shrink-0 text-white hover:bg-white/15 hover:text-white" />
-            <Separator orientation="vertical" className="mx-1 h-4 shrink-0 bg-white/30 data-vertical:self-auto" />
+            <Separator
+              orientation="vertical"
+              className="mx-1 h-4 shrink-0 bg-white/30 data-vertical:self-auto"
+            />
             <h1 className="min-w-0 flex-1 truncate text-sm font-medium tracking-tight">{title}</h1>
             <div className="flex shrink-0 items-center gap-2">
               {/* Contextual help: links to the doc page for THIS screen, so a
@@ -215,7 +254,12 @@ export function AdminShell({ role, children }: { role: "agent" | "editor" | "adm
                 </Button>
               )}
               <ThemeToggle className="border-white/30 bg-transparent text-white hover:bg-white/15 hover:text-white" />
-              <Button variant="outline" size="sm" onClick={() => router.push("/")} className="gap-1.5 border-white/30 bg-transparent text-white hover:bg-white/15 hover:text-white">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push("/")}
+                className="gap-1.5 border-white/30 bg-transparent text-white hover:bg-white/15 hover:text-white"
+              >
                 <ArrowLeft className="h-4 w-4" /> <span className="hidden sm:inline">Inbox</span>
               </Button>
             </div>

@@ -24,16 +24,25 @@ export function ConfigForm({ spec }: { spec: FormSpec }) {
   const startEdit = (k: string) => setEditing((s) => new Set(s).add(k));
   const cancelEdit = (k: string) => {
     cfg.clearEdit(k);
-    setEditing((s) => { const n = new Set(s); n.delete(k); return n; });
+    setEditing((s) => {
+      const n = new Set(s);
+      n.delete(k);
+      return n;
+    });
   };
-  const save = async () => { await cfg.saveKeys(keys); setEditing(new Set()); };
+  const save = async () => {
+    await cfg.saveKeys(keys);
+    setEditing(new Set());
+  };
 
   return (
     <section className={cn(CARD, "@container p-5 sm:p-6")}>
       <div className="mb-1 flex items-center gap-2">
         <h2 className="flex-1 text-base font-semibold tracking-tight">{spec.title}</h2>
         {spec.required && (
-          <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-medium text-red-500">Required</span>
+          <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-medium text-red-500">
+            Required
+          </span>
         )}
       </div>
       <p className="mb-4 text-[13px] leading-relaxed text-muted-foreground">{spec.intro}</p>
@@ -45,35 +54,64 @@ export function ConfigForm({ spec }: { spec: FormSpec }) {
           rel="noopener noreferrer"
           className="mb-4 inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-[12px] font-medium transition hover:bg-muted"
         >
-          <ExternalLink className="h-3.5 w-3.5 shrink-0" /> {spec.tokenLabel || "Get your credentials"} →
+          <ExternalLink className="h-3.5 w-3.5 shrink-0" />{" "}
+          {spec.tokenLabel || "Get your credentials"} →
         </a>
       )}
 
-      {spec.toggleKey && (() => {
-        const tk = spec.toggleKey!;
-        const canEnable = (spec.toggleRequires || []).every((k) => cfg.isSet(k) || cfg.displayVal(k).trim() !== "");
-        const isOn = cfg.displayVal(tk) === "true";
-        const disabled = !canEnable && !isOn;
-        return (
-          <div className="mb-4">
-            <label className={cn("flex items-center justify-between rounded-md border px-4 py-3", disabled ? "cursor-not-allowed opacity-70" : "cursor-pointer")}>
-              <span className="text-[14px] font-medium">{spec.toggleLabel}</span>
-              <span className={cn("relative inline-flex h-[24px] w-[42px] shrink-0 items-center rounded-full transition-colors", isOn ? "bg-[#00a884]" : "bg-muted-foreground/30")}>
-                <input type="checkbox" checked={isOn} disabled={disabled} onChange={(e) => cfg.setEdit(tk, e.target.checked ? "true" : "")} className="peer sr-only" />
-                <span className={cn("absolute left-0.5 h-[20px] w-[20px] rounded-full bg-background shadow-sm transition-transform", isOn && "translate-x-[18px]")} />
-              </span>
-            </label>
-            {disabled && (
-              <p className="mt-2 text-[12px] text-amber-600 dark:text-amber-500">Fill in the Client ID and secret below first, then you can turn this on.</p>
-            )}
-          </div>
-        );
-      })()}
+      {spec.toggleKey &&
+        (() => {
+          const tk = spec.toggleKey!;
+          const canEnable = (spec.toggleRequires || []).every(
+            (k) => cfg.isSet(k) || cfg.displayVal(k).trim() !== "",
+          );
+          const isOn = cfg.displayVal(tk) === "true";
+          const disabled = !canEnable && !isOn;
+          return (
+            <div className="mb-4">
+              <label
+                className={cn(
+                  "flex items-center justify-between rounded-md border px-4 py-3",
+                  disabled ? "cursor-not-allowed opacity-70" : "cursor-pointer",
+                )}
+              >
+                <span className="text-[14px] font-medium">{spec.toggleLabel}</span>
+                <span
+                  className={cn(
+                    "relative inline-flex h-[24px] w-[42px] shrink-0 items-center rounded-full transition-colors",
+                    isOn ? "bg-[#00a884]" : "bg-muted-foreground/30",
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isOn}
+                    disabled={disabled}
+                    onChange={(e) => cfg.setEdit(tk, e.target.checked ? "true" : "")}
+                    className="peer sr-only"
+                  />
+                  <span
+                    className={cn(
+                      "absolute left-0.5 h-[20px] w-[20px] rounded-full bg-background shadow-sm transition-transform",
+                      isOn && "translate-x-[18px]",
+                    )}
+                  />
+                </span>
+              </label>
+              {disabled && (
+                <p className="mt-2 text-[12px] text-amber-600 dark:text-amber-500">
+                  Fill in the Client ID and secret below first, then you can turn this on.
+                </p>
+              )}
+            </div>
+          );
+        })()}
 
       {spec.redirectHint && (
         <p className="mb-4 rounded-md border bg-muted/40 p-3 text-[12px] leading-relaxed text-muted-foreground">
           In Google, set the <b>Authorized redirect URI</b> to:{" "}
-          <code className="break-all rounded bg-foreground/10 px-1 py-0.5">{origin}/api/auth/callback/google</code>
+          <code className="break-all rounded bg-foreground/10 px-1 py-0.5">
+            {origin}/api/auth/callback/google
+          </code>
         </p>
       )}
 
@@ -109,7 +147,9 @@ export function ConfigForm({ spec }: { spec: FormSpec }) {
                     type={f.secret ? "password" : "text"}
                     className={FIELD}
                     autoFocus={isEditing}
-                    placeholder={f.secret ? (configured ? "Enter a new value" : "") : f.placeholder || ""}
+                    placeholder={
+                      f.secret ? (configured ? "Enter a new value" : "") : f.placeholder || ""
+                    }
                     value={cfg.displayVal(f.key, f.secret)}
                     onChange={(e) => cfg.setEdit(f.key, e.target.value)}
                   />
@@ -124,7 +164,9 @@ export function ConfigForm({ spec }: { spec: FormSpec }) {
                   )}
                 </>
               )}
-              {f.help && <p className="px-0.5 text-[12px] leading-relaxed text-muted-foreground">{f.help}</p>}
+              {f.help && (
+                <p className="px-0.5 text-[12px] leading-relaxed text-muted-foreground">{f.help}</p>
+              )}
             </div>
           );
         })}
@@ -133,21 +175,46 @@ export function ConfigForm({ spec }: { spec: FormSpec }) {
       {(spec.test || spec.vapid) && (
         <div className="mt-4 flex gap-2">
           {spec.test && (
-            <Button variant="outline" onClick={() => cfg.runTest(spec.test!)} disabled={cfg.testing === spec.test} className="h-9 gap-1.5 rounded-md px-4">
-              {cfg.testing === spec.test ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />} Test connection
+            <Button
+              variant="outline"
+              onClick={() => cfg.runTest(spec.test!)}
+              disabled={cfg.testing === spec.test}
+              className="h-9 gap-1.5 rounded-md px-4"
+            >
+              {cfg.testing === spec.test ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Zap className="h-4 w-4" />
+              )}{" "}
+              Test connection
             </Button>
           )}
           {spec.vapid && (
-            <Button variant="outline" onClick={cfg.genVapid} disabled={cfg.testing === "vapid"} className="h-9 gap-1.5 rounded-md px-4">
-              {cfg.testing === "vapid" ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />} Generate keys
+            <Button
+              variant="outline"
+              onClick={cfg.genVapid}
+              disabled={cfg.testing === "vapid"}
+              className="h-9 gap-1.5 rounded-md px-4"
+            >
+              {cfg.testing === "vapid" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <KeyRound className="h-4 w-4" />
+              )}{" "}
+              Generate keys
             </Button>
           )}
         </div>
       )}
 
       <div className="mt-5 border-t pt-4">
-        <Button onClick={save} disabled={saving || !dirty} className={cn(PRIMARY_BTN, "gap-1.5 disabled:opacity-50")}>
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null} {dirty ? "Save changes" : "Saved"}
+        <Button
+          onClick={save}
+          disabled={saving || !dirty}
+          className={cn(PRIMARY_BTN, "gap-1.5 disabled:opacity-50")}
+        >
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{" "}
+          {dirty ? "Save changes" : "Saved"}
         </Button>
       </div>
     </section>

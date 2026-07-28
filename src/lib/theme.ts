@@ -47,7 +47,11 @@ export function getStoredMode(): ThemeMode {
 
 /** Persist + apply a theme choice, then notify any mounted toggles. */
 export function applyTheme(mode: ThemeMode): void {
-  try { localStorage.setItem(KEY, mode); } catch { /* private mode / disabled storage */ }
+  try {
+    localStorage.setItem(KEY, mode);
+  } catch {
+    /* private mode / disabled storage */
+  }
   const dark = isDark(mode);
   document.documentElement.classList.toggle("dark", dark);
   document.documentElement.style.colorScheme = dark ? "dark" : "light";

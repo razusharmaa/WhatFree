@@ -20,11 +20,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
   if (limited) return limited;
 
   const { phone } = await ctx.params;
-  if (phone.replace(/[^\d]/g, "").length < 8) return NextResponse.json({ error: "invalid number" }, { status: 400 });
+  if (phone.replace(/[^\d]/g, "").length < 8)
+    return NextResponse.json({ error: "invalid number" }, { status: 400 });
   const { productId } = (await req.json().catch(() => ({}))) as { productId?: string };
   const product = await getProduct(String(productId || ""));
   if (!product) return NextResponse.json({ error: "Product not found" }, { status: 404 });
-  if (!product.active) return NextResponse.json({ error: "That product is inactive — activate it first" }, { status: 400 });
+  if (!product.active)
+    return NextResponse.json(
+      { error: "That product is inactive — activate it first" },
+      { status: 400 },
+    );
 
   const { token, graphUrl } = await getWaCreds();
   const baseUrl = await getBaseUrl(); // the card carries the public product link
@@ -36,21 +41,28 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
   const data = await waRes.json().catch(() => ({}));
   if (!waRes.ok) {
     const code = data?.error?.code;
-    const friendly = code === 131047
-      ? "Cannot send: WhatsApp's 24-hour window closed (the customer must message first)."
-      : data?.error?.message || "Send failed";
+    const friendly =
+      code === 131047
+        ? "Cannot send: WhatsApp's 24-hour window closed (the customer must message first)."
+        : data?.error?.message || "Send failed";
     return NextResponse.json({ error: friendly }, { status: 502 });
   }
 
   // Log with image + buttons so the bubble renders as the customer sees it.
   const db = await getDb();
   await db.collection("wachats").insertOne({
-    phone, name: "", direction: "out", by: "admin",
+    phone,
+    name: "",
+    direction: "out",
+    by: "admin",
     type: product.imageUrl ? "image" : "text",
-    imageUrl: product.imageUrl, mediaId: "",
+    imageUrl: product.imageUrl,
+    mediaId: "",
     buttons: [product.options.length ? "🛒 Choose & order" : "🛒 Order now", "More info"],
     text: `${product.name} — ${displayPrice(product)}`,
-    wamid: data?.messages?.[0]?.id || "", status: "sent", statusRank: 1,
+    wamid: data?.messages?.[0]?.id || "",
+    status: "sent",
+    statusRank: 1,
     createdAt: new Date().toISOString(),
   });
 

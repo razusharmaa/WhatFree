@@ -24,8 +24,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
   if (!(await isAuthed())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { phone } = await ctx.params;
   const body = (await req.json().catch(() => ({}))) as {
-    customName?: string; muted?: boolean;
-    assignedTo?: string; status?: string; snoozeUntil?: string;
+    customName?: string;
+    muted?: boolean;
+    assignedTo?: string;
+    status?: string;
+    snoozeUntil?: string;
   };
 
   // Simple display fields — validated inline.
@@ -35,7 +38,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
 
   // Workflow fields — validated by the conversation layer (user exists, valid
   // status, parseable snooze) so every caller shares the same rules.
-  const hasWorkflow = body.assignedTo !== undefined || body.status !== undefined || body.snoozeUntil !== undefined;
+  const hasWorkflow =
+    body.assignedTo !== undefined || body.status !== undefined || body.snoozeUntil !== undefined;
   if (hasWorkflow) {
     const err = await updateConversationMeta(phone, {
       assignedTo: body.assignedTo,
@@ -47,7 +51,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
 
   if (Object.keys(set).length > 0) {
     const db = await getDb();
-    await db.collection("wa_settings").updateOne({ phone }, { $set: { phone, ...set } }, { upsert: true });
+    await db
+      .collection("wa_settings")
+      .updateOne({ phone }, { $set: { phone, ...set } }, { upsert: true });
   } else if (!hasWorkflow) {
     return NextResponse.json({ error: "nothing to update" }, { status: 400 });
   }

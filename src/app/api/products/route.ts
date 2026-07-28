@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { isAuthed, requireRole } from "@/server/auth/session";
-import { listProducts, listCategories, createProduct, type ProductInput } from "@/server/commerce/products";
+import {
+  listProducts,
+  listCategories,
+  createProduct,
+  type ProductInput,
+} from "@/server/commerce/products";
 import { getBaseUrl } from "@/server/config/base-url";
 import { commerceOffResponse } from "@/server/config/features";
 
@@ -24,7 +29,11 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  if (!(await requireRole("editor"))) return NextResponse.json({ error: "Only editors and admins can manage products" }, { status: 403 });
+  if (!(await requireRole("editor")))
+    return NextResponse.json(
+      { error: "Only editors and admins can manage products" },
+      { status: 403 },
+    );
   const off = await commerceOffResponse();
   if (off) return off;
   const body = (await req.json().catch(() => ({}))) as ProductInput;

@@ -18,8 +18,11 @@ import { refreshChatRollup, phonesWithInbound } from "@/server/inbox/chat-rollup
 async function getWorkerKey(): Promise<string> {
   const { workerKey } = await getAppConfig();
   if (workerKey) return workerKey;
-  return crypto.createHash("sha256")
-    .update((process.env.AUTH_SECRET || process.env.MONGODB_URI || "insecure-dev") + ":campaign-worker")
+  return crypto
+    .createHash("sha256")
+    .update(
+      (process.env.AUTH_SECRET || process.env.MONGODB_URI || "insecure-dev") + ":campaign-worker",
+    )
     .digest("hex");
 }
 
@@ -28,16 +31,27 @@ const GAP_MS = 300;
 const MAX_RECIPIENTS = 1000;
 
 export type CampaignSummary = {
-  id: string; name: string; template: string; total: number; status: string; createdAt: string;
+  id: string;
+  name: string;
+  template: string;
+  total: number;
+  status: string;
+  createdAt: string;
   scheduledAt: string; // ISO when status === "scheduled", else ""
-  pending: number; sent: number; delivered: number; read: number; failed: number;
+  pending: number;
+  sent: number;
+  delivered: number;
+  read: number;
+  failed: number;
 };
 
 export type NewCampaign = {
-  templateName?: string; language?: string;
+  templateName?: string;
+  language?: string;
   // "attribute" personalizes {{1}} from each contact's CRM attribute —
   // varText then holds the attribute key (e.g. "city").
-  varMode?: "none" | "name" | "custom" | "attribute"; varText?: string;
+  varMode?: "none" | "name" | "custom" | "attribute";
+  varText?: string;
   // audience: everyone, pasted numbers, or every contact carrying a label
   recipients?: "all" | string[] | `label:${string}`;
   // ISO timestamp → campaign waits as "scheduled" and fires itself when due
@@ -49,9 +63,10 @@ export async function listCampaigns(): Promise<CampaignSummary[]> {
   const db = await getDb();
   const [camps, counts] = await Promise.all([
     db.collection("wa_campaigns").find({}).sort({ createdAt: -1 }).limit(10).toArray(),
-    db.collection("wa_campaign_msgs").aggregate([
-      { $group: { _id: { c: "$campaignId", s: "$status" }, n: { $sum: 1 } } },
-    ]).toArray(),
+    db
+      .collection("wa_campaign_msgs")
+      .aggregate([{ $group: { _id: { c: "$campaignId", s: "$status" }, n: { $sum: 1 } } }])
+      .toArray(),
   ]);
   const byCamp = new Map<string, Record<string, number>>();
   for (const c of counts) {
@@ -62,11 +77,18 @@ export async function listCampaigns(): Promise<CampaignSummary[]> {
   return camps.map((c) => {
     const s = byCamp.get(String(c._id)) || {};
     return {
-      id: String(c._id), name: c.name, template: c.templateName, total: c.total,
-      status: c.status, createdAt: c.createdAt,
+      id: String(c._id),
+      name: c.name,
+      template: c.templateName,
+      total: c.total,
+      status: c.status,
+      createdAt: c.createdAt,
       scheduledAt: c.status === "scheduled" ? (c.scheduledAt as string) || "" : "",
       pending: (s.pending || 0) + (s.sending || 0),
-      sent: s.sent || 0, delivered: s.delivered || 0, read: s.read || 0, failed: s.failed || 0,
+      sent: s.sent || 0,
+      delivered: s.delivered || 0,
+      read: s.read || 0,
+      failed: s.failed || 0,
     };
   });
 }
@@ -76,7 +98,10 @@ export async function listCampaigns(): Promise<CampaignSummary[]> {
  * @param origin request origin, used to self-invoke the worker endpoint.
  * @throws Error with a user-facing message when the template or audience is invalid.
  */
-export async function createCampaign(b: NewCampaign, origin: string): Promise<{ id: string; total: number }> {
+export async function createCampaign(
+  b: NewCampaign,
+  origin: string,
+): Promise<{ id: string; total: number }> {
   if (!b.templateName || !b.language) throw new Error("template required");
   const db = await getDb();
 
@@ -93,33 +118,50 @@ export async function createCampaign(b: NewCampaign, origin: string): Promise<{ 
     phones = await phonesWithInbound(MAX_RECIPIENTS * 4);
   } else if (typeof b.recipients === "string" && b.recipients.startsWith("label:")) {
     const labelId = b.recipients.slice(6);
-    phones = (await db.collection("wa_settings")
-      .find({ labels: labelId }).project({ phone: 1 }).toArray()).map((d) => d.phone as string);
+    phones = (
+      await db.collection("wa_settings").find({ labels: labelId }).project({ phone: 1 }).toArray()
+    ).map((d) => d.phone as string);
     if (phones.length === 0) throw new Error("No contacts carry that label yet");
   } else if (Array.isArray(b.recipients)) {
-    phones = [...new Set(b.recipients.map((p) => String(p).replace(/[^\d]/g, "")).filter((p) => p.length >= 8))];
+    phones = [
+      ...new Set(
+        b.recipients.map((p) => String(p).replace(/[^\d]/g, "")).filter((p) => p.length >= 8),
+      ),
+    ];
   }
-  const excluded = await db.collection("wa_settings")
-    .find({ $or: [{ blocked: true }, { optedOut: true }] }).project({ phone: 1 }).toArray();
+  const excluded = await db
+    .collection("wa_settings")
+    .find({ $or: [{ blocked: true }, { optedOut: true }] })
+    .project({ phone: 1 })
+    .toArray();
   const skip = new Set(excluded.map((e) => e.phone));
   phones = phones.filter((p) => !skip.has(p)).slice(0, MAX_RECIPIENTS);
-  if (phones.length === 0) throw new Error("No eligible recipients (blocked/opted-out are excluded)");
+  if (phones.length === 0)
+    throw new Error("No eligible recipients (blocked/opted-out are excluded)");
 
   // Scheduled (#19)? Park the campaign — the due-tick fires it later.
-  const schedAt = b.scheduledAt && !Number.isNaN(Date.parse(b.scheduledAt)) ? new Date(b.scheduledAt) : null;
+  const schedAt =
+    b.scheduledAt && !Number.isNaN(Date.parse(b.scheduledAt)) ? new Date(b.scheduledAt) : null;
   const scheduled = !!schedAt && schedAt.getTime() > Date.now() + 30_000;
 
   const camp = await db.collection("wa_campaigns").insertOne({
     name: `${b.templateName} · ${new Date().toLocaleDateString("en-GB")}`,
-    templateName: b.templateName, language: b.language,
-    varMode: b.varMode || "none", varText: (b.varText || "").slice(0, 200),
+    templateName: b.templateName,
+    language: b.language,
+    varMode: b.varMode || "none",
+    varText: (b.varText || "").slice(0, 200),
     total: phones.length,
     status: scheduled ? "scheduled" : "sending",
     ...(scheduled ? { scheduledAt: schedAt!.toISOString() } : {}),
     createdAt: new Date().toISOString(),
   });
   await db.collection("wa_campaign_msgs").insertMany(
-    phones.map((phone) => ({ campaignId: camp.insertedId, phone, status: "pending", createdAt: new Date().toISOString() }))
+    phones.map((phone) => ({
+      campaignId: camp.insertedId,
+      phone,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    })),
   );
 
   if (!scheduled) await kickWorker(String(camp.insertedId), origin);
@@ -135,16 +177,16 @@ let lastDueCheck = 0;
 
 export async function startDueCampaigns(origin: string): Promise<number> {
   const db = await getDb();
-  const due = await db.collection("wa_campaigns")
+  const due = await db
+    .collection("wa_campaigns")
     .find({ status: "scheduled", scheduledAt: { $lte: new Date().toISOString() } })
     .project({ _id: 1 })
     .toArray();
   for (const c of due) {
     // Claim atomically so two concurrent ticks never double-start one campaign.
-    const r = await db.collection("wa_campaigns").updateOne(
-      { _id: c._id, status: "scheduled" },
-      { $set: { status: "sending" } },
-    );
+    const r = await db
+      .collection("wa_campaigns")
+      .updateOne({ _id: c._id, status: "scheduled" }, { $set: { status: "sending" } });
     if (r.modifiedCount > 0) await kickWorker(String(c._id), origin);
   }
   return due.length;
@@ -161,11 +203,15 @@ export function tickDueCampaigns(origin: string): void {
 export async function cancelCampaign(id: string): Promise<void> {
   if (!id || !ObjectId.isValid(id)) throw new Error("invalid id");
   const db = await getDb();
-  await db.collection("wa_campaign_msgs").updateMany(
-    { campaignId: new ObjectId(id), status: "pending" },
-    { $set: { status: "failed", statusError: "canceled" } },
-  );
-  await db.collection("wa_campaigns").updateOne({ _id: new ObjectId(id) }, { $set: { status: "canceled" } });
+  await db
+    .collection("wa_campaign_msgs")
+    .updateMany(
+      { campaignId: new ObjectId(id), status: "pending" },
+      { $set: { status: "failed", statusError: "canceled" } },
+    );
+  await db
+    .collection("wa_campaigns")
+    .updateOne({ _id: new ObjectId(id) }, { $set: { status: "canceled" } });
 }
 
 /**
@@ -173,7 +219,10 @@ export async function cancelCampaign(id: string): Promise<void> {
  * next batch (or mark the campaign done). Idempotent per row via a claim update.
  * @param origin request origin, used to self-invoke the next batch.
  */
-export async function processCampaignBatch(campaignId: string, origin: string): Promise<{ processed: number; remaining: number; done?: boolean }> {
+export async function processCampaignBatch(
+  campaignId: string,
+  origin: string,
+): Promise<{ processed: number; remaining: number; done?: boolean }> {
   if (!campaignId || !ObjectId.isValid(campaignId)) throw new Error("invalid campaign");
   const cid = new ObjectId(campaignId);
   const cfg = await getAppConfig();
@@ -191,21 +240,34 @@ export async function processCampaignBatch(campaignId: string, origin: string): 
   let nameMap = new Map<string, string>();
   if (camp.varMode === "name") {
     const [profiles, custom] = await Promise.all([
-      db.collection("wachats").aggregate([
-        { $match: { direction: "in", name: { $ne: "" } } },
-        { $group: { _id: "$phone", name: { $last: "$name" } } },
-      ]).toArray(),
-      db.collection("wa_settings").find({ customName: { $exists: true, $ne: "" } }).project({ phone: 1, customName: 1 }).toArray(),
+      db
+        .collection("wachats")
+        .aggregate([
+          { $match: { direction: "in", name: { $ne: "" } } },
+          { $group: { _id: "$phone", name: { $last: "$name" } } },
+        ])
+        .toArray(),
+      db
+        .collection("wa_settings")
+        .find({ customName: { $exists: true, $ne: "" } })
+        .project({ phone: 1, customName: 1 })
+        .toArray(),
     ]);
     nameMap = new Map(profiles.map((p) => [p._id as string, p.name as string]));
     for (const c of custom) nameMap.set(c.phone, c.customName);
   } else if (camp.varMode === "attribute" && camp.varText) {
     const key = String(camp.varText);
-    const docs = await db.collection("wa_settings")
+    const docs = await db
+      .collection("wa_settings")
       .find({ [`attributes.${key}`]: { $exists: true, $ne: "" } })
       .project({ phone: 1, [`attributes.${key}`]: 1 })
       .toArray();
-    nameMap = new Map(docs.map((d) => [d.phone as string, ((d.attributes as Record<string, string>) || {})[key] || ""]));
+    nameMap = new Map(
+      docs.map((d) => [
+        d.phone as string,
+        ((d.attributes as Record<string, string>) || {})[key] || "",
+      ]),
+    );
   }
 
   let processed = 0;
@@ -218,7 +280,7 @@ export async function processCampaignBatch(campaignId: string, origin: string): 
     const claim = await msgs.findOneAndUpdate(
       { campaignId: cid, status: "pending" },
       { $set: { status: "sending" } },
-      { returnDocument: "after" }
+      { returnDocument: "after" },
     );
     const doc = claim && ("value" in claim ? claim.value : claim);
     if (!doc) break;
@@ -226,8 +288,10 @@ export async function processCampaignBatch(campaignId: string, origin: string): 
 
     const varValue =
       camp.varMode === "name" || camp.varMode === "attribute"
-        ? (nameMap.get(doc.phone) || "there")
-        : camp.varMode === "custom" ? (camp.varText || "") : "";
+        ? nameMap.get(doc.phone) || "there"
+        : camp.varMode === "custom"
+          ? camp.varText || ""
+          : "";
 
     const payload: Record<string, unknown> = {
       messaging_product: "whatsapp",
@@ -245,7 +309,10 @@ export async function processCampaignBatch(campaignId: string, origin: string): 
     try {
       const r = await fetch(`https://graph.facebook.com/v21.0/${cfg.whatsappPhoneId}/messages`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${cfg.whatsappToken}`, "Content-Type": "application/json" },
+        headers: {
+          Authorization: `Bearer ${cfg.whatsappToken}`,
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify(payload),
       });
       const d = await r.json().catch(() => ({}));
@@ -254,26 +321,60 @@ export async function processCampaignBatch(campaignId: string, origin: string): 
         const wamid = d?.messages?.[0]?.id || "";
         await msgs.updateOne({ _id: doc._id }, { $set: { status: "sent", statusRank: 1, wamid } });
         await db.collection("wachats").insertOne({
-          phone: doc.phone, name: "", direction: "out", by: "admin", type: "text", mediaId: "",
+          phone: doc.phone,
+          name: "",
+          direction: "out",
+          by: "admin",
+          type: "text",
+          mediaId: "",
           text: `📢 ${camp.templateName}${camp.varMode === "custom" && camp.varText ? ` — ${camp.varText}` : ""}`,
-          wamid, status: "sent", statusRank: 1, campaignId: String(cid),
+          wamid,
+          status: "sent",
+          statusRank: 1,
+          campaignId: String(cid),
           createdAt: new Date().toISOString(),
         });
       } else {
         consecutiveFails++;
-        await msgs.updateOne({ _id: doc._id }, { $set: { status: "failed", statusRank: 4, statusError: (d?.error?.message || "send failed").slice(0, 200) } });
+        await msgs.updateOne(
+          { _id: doc._id },
+          {
+            $set: {
+              status: "failed",
+              statusRank: 4,
+              statusError: (d?.error?.message || "send failed").slice(0, 200),
+            },
+          },
+        );
       }
     } catch (e) {
       consecutiveFails++;
-      await msgs.updateOne({ _id: doc._id }, { $set: { status: "failed", statusRank: 4, statusError: String((e as Error).message).slice(0, 200) } });
+      await msgs.updateOne(
+        { _id: doc._id },
+        {
+          $set: {
+            status: "failed",
+            statusRank: 4,
+            statusError: String((e as Error).message).slice(0, 200),
+          },
+        },
+      );
     }
 
     if (consecutiveFails >= PAUSE_AFTER) {
       await db.collection("wa_campaigns").updateOne(
         { _id: cid, status: "sending" },
-        { $set: { status: "paused", pausedReason: `${PAUSE_AFTER} sends failed in a row — check the errors, then Resume` } },
+        {
+          $set: {
+            status: "paused",
+            pausedReason: `${PAUSE_AFTER} sends failed in a row — check the errors, then Resume`,
+          },
+        },
       );
-      return { processed, remaining: await msgs.countDocuments({ campaignId: cid, status: "pending" }) };
+      return {
+        processed,
+        remaining: await msgs.countDocuments({ campaignId: cid, status: "pending" }),
+      };
     }
 
     await new Promise((res) => setTimeout(res, GAP_MS));
@@ -283,7 +384,9 @@ export async function processCampaignBatch(campaignId: string, origin: string): 
   if (remaining > 0 && processed > 0) {
     await kickWorker(campaignId, origin); // chain the next batch
   } else if (remaining === 0) {
-    await db.collection("wa_campaigns").updateOne({ _id: cid, status: { $ne: "canceled" } }, { $set: { status: "done" } });
+    await db
+      .collection("wa_campaigns")
+      .updateOne({ _id: cid, status: { $ne: "canceled" } }, { $set: { status: "done" } });
   }
   return { processed, remaining };
 }
@@ -319,40 +422,54 @@ export async function rescheduleCampaign(
 
   // New time is now (or past) → fire immediately. Atomic claim, like the due-tick.
   if (t <= Date.now() + 30_000) {
-    const r = await db.collection("wa_campaigns").updateOne(
-      { _id: cid, status: "scheduled" },
-      { $set: { status: "sending" }, $unset: { scheduledAt: "" } },
-    );
+    const r = await db
+      .collection("wa_campaigns")
+      .updateOne(
+        { _id: cid, status: "scheduled" },
+        { $set: { status: "sending" }, $unset: { scheduledAt: "" } },
+      );
     if (r.modifiedCount > 0) await kickWorker(id, origin);
     return "sent-now";
   }
 
-  await db.collection("wa_campaigns").updateOne(
-    { _id: cid, status: "scheduled" },
-    { $set: { scheduledAt: new Date(t).toISOString() } },
-  );
+  await db
+    .collection("wa_campaigns")
+    .updateOne(
+      { _id: cid, status: "scheduled" },
+      { $set: { scheduledAt: new Date(t).toISOString() } },
+    );
   return "rescheduled";
 }
 
 /** Delivery report (#22): campaign meta + the failed recipients with reasons. */
 export async function getCampaignDetail(id: string): Promise<{
-  id: string; name: string; status: string; pausedReason: string; scheduledAt: string;
+  id: string;
+  name: string;
+  status: string;
+  pausedReason: string;
+  scheduledAt: string;
   failed: { phone: string; error: string }[];
 } | null> {
   if (!id || !ObjectId.isValid(id)) return null;
   const db = await getDb();
   const camp = await db.collection("wa_campaigns").findOne({ _id: new ObjectId(id) });
   if (!camp) return null;
-  const failed = await db.collection("wa_campaign_msgs")
+  const failed = await db
+    .collection("wa_campaign_msgs")
     .find({ campaignId: camp._id, status: "failed" })
     .project({ phone: 1, statusError: 1 })
     .limit(50)
     .toArray();
   return {
-    id, name: camp.name as string, status: camp.status as string,
+    id,
+    name: camp.name as string,
+    status: camp.status as string,
     pausedReason: (camp.pausedReason as string) || "",
     scheduledAt: (camp.scheduledAt as string) || "",
-    failed: failed.map((f) => ({ phone: f.phone as string, error: (f.statusError as string) || "failed" })),
+    failed: failed.map((f) => ({
+      phone: f.phone as string,
+      error: (f.statusError as string) || "failed",
+    })),
   };
 }
 
@@ -368,17 +485,20 @@ export async function retryCampaign(id: string, origin: string): Promise<{ retri
   if (!camp) throw new Error("Campaign not found");
   if (camp.status === "canceled") throw new Error("Canceled campaigns can't be retried");
 
-  const r = await db.collection("wa_campaign_msgs").updateMany(
-    { campaignId: cid, status: "failed", statusError: { $ne: "canceled" } },
-    { $set: { status: "pending" }, $unset: { statusError: "" } },
-  );
-  const pending = await db.collection("wa_campaign_msgs").countDocuments({ campaignId: cid, status: "pending" });
+  const r = await db
+    .collection("wa_campaign_msgs")
+    .updateMany(
+      { campaignId: cid, status: "failed", statusError: { $ne: "canceled" } },
+      { $set: { status: "pending" }, $unset: { statusError: "" } },
+    );
+  const pending = await db
+    .collection("wa_campaign_msgs")
+    .countDocuments({ campaignId: cid, status: "pending" });
   if (pending === 0) throw new Error("Nothing left to retry");
 
-  await db.collection("wa_campaigns").updateOne(
-    { _id: cid },
-    { $set: { status: "sending" }, $unset: { pausedReason: "" } },
-  );
+  await db
+    .collection("wa_campaigns")
+    .updateOne({ _id: cid }, { $set: { status: "sending" }, $unset: { pausedReason: "" } });
   await kickWorker(id, origin);
   return { retried: r.modifiedCount };
 }

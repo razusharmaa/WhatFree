@@ -39,7 +39,9 @@ export async function recordFailure(key: Key) {
     const step = Math.min(attempts - FREE - 1, STEPS_MS.length - 1);
     set.lockUntil = new Date(now + STEPS_MS[step]);
   }
-  await db.collection("wa_login_guard").updateOne({ _id: id as never }, { $set: set }, { upsert: true });
+  await db
+    .collection("wa_login_guard")
+    .updateOne({ _id: id as never }, { $set: set }, { upsert: true });
 }
 
 /** Clear a key's counter (successful login). */

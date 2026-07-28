@@ -9,7 +9,8 @@ export const maxDuration = 60;
 
 export async function POST(req: Request) {
   const internal = await isWorkerKey(req.headers.get("x-worker-key"));
-  if (!internal && !(await isAuthed())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!internal && !(await isAuthed()))
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const { campaignId } = (await req.json().catch(() => ({}))) as { campaignId?: string };
   try {

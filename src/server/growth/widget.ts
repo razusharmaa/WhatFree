@@ -45,7 +45,10 @@ function docToWidget(d: Record<string, unknown> | null): WidgetConfig {
     position: d.position === "left" ? "left" : "right",
     delaySeconds: num(d.delaySeconds, 3, 0, 60),
     showOnMobile: d.showOnMobile !== false,
-    linkCode: String(d.linkCode || "").trim().toLowerCase().slice(0, 12),
+    linkCode: String(d.linkCode || "")
+      .trim()
+      .toLowerCase()
+      .slice(0, 12),
   };
 }
 
@@ -57,11 +60,13 @@ export async function getWidget(): Promise<WidgetConfig> {
 export async function saveWidget(patch: Partial<WidgetConfig>): Promise<WidgetConfig> {
   const merged = docToWidget({ ...(await getWidget()), ...patch } as Record<string, unknown>);
   const db = await getDb();
-  await db.collection("wa_config").updateOne(
-    { _id: "widget" as never },
-    { $set: { ...merged, updatedAt: new Date().toISOString() } },
-    { upsert: true },
-  );
+  await db
+    .collection("wa_config")
+    .updateOne(
+      { _id: "widget" as never },
+      { $set: { ...merged, updatedAt: new Date().toISOString() } },
+      { upsert: true },
+    );
   return merged;
 }
 

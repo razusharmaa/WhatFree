@@ -10,14 +10,22 @@ import webpush from "web-push";
 import { ObjectId } from "mongodb";
 import type { Db } from "mongodb";
 import { getDb } from "@/server/db/mongo";
-import { sendTemplateMessage, logTemplateSend, type SavedTemplate } from "@/server/whatsapp/templates";
+import {
+  sendTemplateMessage,
+  logTemplateSend,
+  type SavedTemplate,
+} from "@/server/whatsapp/templates";
 // Aliased so every existing `sendText(...)` call site below keeps working
 // unchanged — the implementation now lives in one shared place (client.ts)
 // instead of a private copy duplicated in this module.
 import { sendPlainText as sendText, getWaCreds } from "@/server/whatsapp/client";
 import { createOrderFromProductTap, createOrderFromMetaCart } from "@/server/commerce/orders";
 import { getProduct, findVariant, hasOptions, displayPrice } from "@/server/commerce/products";
-import { buildVariantMessage, buildConfirmMessage, productUrl } from "@/server/commerce/product-message";
+import {
+  buildVariantMessage,
+  buildConfirmMessage,
+  productUrl,
+} from "@/server/commerce/product-message";
 import { getBaseUrl } from "@/server/config/base-url";
 import { isCommerceOn, isFormsOn, isGrowthOn } from "@/server/config/features";
 import { attributeAd, attributeFromText } from "@/server/growth/attribution";
@@ -29,7 +37,12 @@ import { handleBookingTap, startBooking } from "@/server/booking/booking-engine"
 import { getAiConfig, askAi, askDirectAi } from "@/server/config/ai-config";
 import { getAppConfig } from "@/server/config/app-config";
 import { reopenOnInbound, autoRouteConversation } from "@/server/inbox/conversation";
-import { getAutomation, matchKeywordRule, matchesHandoff, bumpKeywordHit } from "@/server/inbox/automation";
+import {
+  getAutomation,
+  matchKeywordRule,
+  matchesHandoff,
+  bumpKeywordHit,
+} from "@/server/inbox/automation";
 
 let warnedUnsigned = false;
 
@@ -40,16 +53,22 @@ let warnedUnsigned = false;
  * unsigned/mismatched request is rejected.
  * @returns true if the request may proceed, false if it must be rejected (403).
  */
-export async function verifyWebhookSignature(rawBody: string, header: string | null): Promise<boolean> {
+export async function verifyWebhookSignature(
+  rawBody: string,
+  header: string | null,
+): Promise<boolean> {
   const { metaAppSecret } = await getAppConfig();
   if (!metaAppSecret) {
     if (!warnedUnsigned) {
-      console.warn("[wa-webhook] META_APP_SECRET is not set — webhook requests are NOT signature-verified. Set it in Admin settings to enforce.");
+      console.warn(
+        "[wa-webhook] META_APP_SECRET is not set — webhook requests are NOT signature-verified. Set it in Admin settings to enforce.",
+      );
       warnedUnsigned = true;
     }
     return true; // fail-open until the secret is configured
   }
-  const expected = "sha256=" + crypto.createHmac("sha256", metaAppSecret).update(rawBody, "utf8").digest("hex");
+  const expected =
+    "sha256=" + crypto.createHmac("sha256", metaAppSecret).update(rawBody, "utf8").digest("hex");
   const got = header || "";
   if (got.length !== expected.length) return false;
   try {
@@ -85,7 +104,9 @@ export type StatusEvent = {
 };
 
 export type WaMessage = {
-  id?: string; from?: string; type?: string;
+  id?: string;
+  from?: string;
+  type?: string;
   text?: { body?: string };
   image?: { id?: string; caption?: string };
   document?: { id?: string; filename?: string; caption?: string };
@@ -102,7 +123,12 @@ export type WaMessage = {
   // Native Meta-catalog cart (only arrives when a Commerce Manager catalog is connected)
   order?: {
     catalog_id?: string;
-    product_items?: { product_retailer_id?: string; quantity?: number; item_price?: number; currency?: string }[];
+    product_items?: {
+      product_retailer_id?: string;
+      quantity?: number;
+      item_price?: number;
+      currency?: string;
+    }[];
   };
   reaction?: { message_id?: string; emoji?: string };
   /**
@@ -126,19 +152,31 @@ export type WaMessage = {
  */
 export async function verifyWebhookChallenge(params: URLSearchParams): Promise<string | null> {
   const { waVerifyToken } = await getAppConfig();
-  if (params.get("hub.mode") === "subscribe" && params.get("hub.verify_token") === (waVerifyToken || "change-me-verify-token")) {
+  if (
+    params.get("hub.mode") === "subscribe" &&
+    params.get("hub.verify_token") === (waVerifyToken || "change-me-verify-token")
+  ) {
     return params.get("hub.challenge") || "";
   }
   return null;
 }
 
 /** Split a raw webhook payload into delivery-status events and inbound messages. */
-export function parseWebhookBody(body: { entry?: unknown[] }): { statuses: StatusEvent[]; inbound: { msg: WaMessage; name: string }[] } {
+export function parseWebhookBody(body: { entry?: unknown[] }): {
+  statuses: StatusEvent[];
+  inbound: { msg: WaMessage; name: string }[];
+} {
   const statuses: StatusEvent[] = [];
   const inbound: { msg: WaMessage; name: string }[] = [];
   for (const entry of (body.entry as { changes?: { value?: Record<string, unknown> }[] }[]) || []) {
     for (const change of entry.changes || []) {
-      const v = change?.value as { statuses?: StatusEvent[]; messages?: WaMessage[]; contacts?: { profile?: { name?: string } }[] } | undefined;
+      const v = change?.value as
+        | {
+            statuses?: StatusEvent[];
+            messages?: WaMessage[];
+            contacts?: { profile?: { name?: string } }[];
+          }
+        | undefined;
       if (v?.statuses?.length) statuses.push(...v.statuses);
       if (v?.messages?.length) {
         const name = v?.contacts?.[0]?.profile?.name || "";
@@ -160,19 +198,30 @@ export async function applyStatusEvents(statuses: StatusEvent[]): Promise<void> 
       const rank = RANK[s.status || ""] || 0;
       if (!s.id || !rank) continue;
       const err = s.errors?.[0];
-      const errText = err ? `${err.title || err.message || "failed"}${err.error_data?.details ? ` — ${err.error_data.details}` : ""}`.slice(0, 300) : "";
-      const upgrade = [{
-        $set: {
-          statusRank: { $max: [{ $ifNull: ["$statusRank", 0] }, rank] },
-          status: { $cond: [{ $gte: [rank, { $ifNull: ["$statusRank", 0] }] }, s.status, "$status"] },
-          ...(rank === 4 && errText ? { statusError: errText } : {}),
+      const errText = err
+        ? `${err.title || err.message || "failed"}${err.error_data?.details ? ` — ${err.error_data.details}` : ""}`.slice(
+            0,
+            300,
+          )
+        : "";
+      const upgrade = [
+        {
+          $set: {
+            statusRank: { $max: [{ $ifNull: ["$statusRank", 0] }, rank] },
+            status: {
+              $cond: [{ $gte: [rank, { $ifNull: ["$statusRank", 0] }] }, s.status, "$status"],
+            },
+            ...(rank === 4 && errText ? { statusError: errText } : {}),
+          },
         },
-      }];
+      ];
       await db.collection("wachats").updateOne({ wamid: s.id }, upgrade);
       await db.collection("wa_campaign_msgs").updateOne({ wamid: s.id }, upgrade);
       await recordBillableConversation(s).catch(() => {});
     }
-  } catch { /* never fail the webhook — Meta retries aggressively */ }
+  } catch {
+    /* never fail the webhook — Meta retries aggressively */
+  }
 }
 
 /** Push notification to every enrolled device (fires even when the app is closed). */
@@ -181,7 +230,11 @@ async function sendPush(db: Db, title: string, body: string) {
   if (!cfg.vapidPublicKey || !cfg.vapidPrivateKey) return;
   // Accept a plain email in settings and normalize to the mailto: form the push spec requires.
   const rawContact = (cfg.webpushContact || "").trim();
-  const contact = !rawContact ? "mailto:admin@example.com" : rawContact.startsWith("mailto:") ? rawContact : `mailto:${rawContact}`;
+  const contact = !rawContact
+    ? "mailto:admin@example.com"
+    : rawContact.startsWith("mailto:")
+      ? rawContact
+      : `mailto:${rawContact}`;
   webpush.setVapidDetails(contact, cfg.vapidPublicKey, cfg.vapidPrivateKey);
   // Capped: this runs per inbound message, and each sub is an outbound HTTP
   // call. Dead endpoints self-prune on 404/410 below, so the real count is
@@ -192,13 +245,14 @@ async function sendPush(db: Db, title: string, body: string) {
       try {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: s.keys },
-          JSON.stringify({ title, body: body.slice(0, 120), tag: "wa-" + title, url: "/" })
+          JSON.stringify({ title, body: body.slice(0, 120), tag: "wa-" + title, url: "/" }),
         );
       } catch (e) {
         const code = (e as { statusCode?: number })?.statusCode;
-        if (code === 404 || code === 410) await db.collection("wa_push_subs").deleteOne({ endpoint: s.endpoint });
+        if (code === 404 || code === 410)
+          await db.collection("wa_push_subs").deleteOne({ endpoint: s.endpoint });
       }
-    })
+    }),
   );
 }
 
@@ -206,7 +260,12 @@ async function sendPush(db: Db, title: string, body: string) {
  * Post a prebuilt interactive commerce payload (variant picker / confirmation)
  * and mirror it into the conversation so agents see what the customer saw.
  */
-async function sendCommerceInteractive(to: string, payload: object, logText: string, imageUrl = "") {
+async function sendCommerceInteractive(
+  to: string,
+  payload: object,
+  logText: string,
+  imageUrl = "",
+) {
   const { token, graphUrl } = await getWaCreds();
   const res = await fetch(graphUrl, {
     method: "POST",
@@ -216,10 +275,17 @@ async function sendCommerceInteractive(to: string, payload: object, logText: str
   const data = await res.json().catch(() => ({}));
   const db = await getDb();
   await db.collection("wachats").insertOne({
-    phone: to, name: "", direction: "out", by: "bot",
-    type: imageUrl ? "image" : "text", imageUrl, mediaId: "",
-    text: logText, wamid: data?.messages?.[0]?.id || "",
-    status: res.ok ? "sent" : "failed", statusRank: res.ok ? 1 : 4,
+    phone: to,
+    name: "",
+    direction: "out",
+    by: "bot",
+    type: imageUrl ? "image" : "text",
+    imageUrl,
+    mediaId: "",
+    text: logText,
+    wamid: data?.messages?.[0]?.id || "",
+    status: res.ok ? "sent" : "failed",
+    statusRank: res.ok ? 1 : 4,
     createdAt: new Date().toISOString(),
   });
   return res.ok;
@@ -251,7 +317,10 @@ async function handleProductButtonTap(from: string, tappedId: string) {
       return;
     }
     if (result === "out-of-stock") {
-      await sendText(from, "😔 Sorry, that one is currently out of stock. We'll let you know when it's back!");
+      await sendText(
+        from,
+        "😔 Sorry, that one is currently out of stock. We'll let you know when it's back!",
+      );
     } else if (typeof result === "string") {
       await sendText(from, "😔 Sorry, that product is no longer available.");
     }
@@ -268,7 +337,9 @@ async function handleProductButtonTap(from: string, tappedId: string) {
         product.description || "No further details — ask us anything!",
         "",
         `Price: ${displayPrice(product)}`,
-        ...(hasOptions(product) ? product.options.map((o) => `${o.name}: ${o.values.join(", ")}`) : []),
+        ...(hasOptions(product)
+          ? product.options.map((o) => `${o.name}: ${o.values.join(", ")}`)
+          : []),
         ...(product.inStock ? [] : ["⚠️ Currently out of stock"]),
         ...(link ? ["", `🔗 ${link}`] : []),
       ].join("\n")
@@ -276,8 +347,16 @@ async function handleProductButtonTap(from: string, tappedId: string) {
   const r = await sendText(from, detail);
   const db = await getDb();
   await db.collection("wachats").insertOne({
-    phone: from, name: "", direction: "out", by: "bot", type: "text", mediaId: "",
-    text: detail, wamid: r.wamid, status: r.ok ? "sent" : "failed", statusRank: r.ok ? 1 : 4,
+    phone: from,
+    name: "",
+    direction: "out",
+    by: "bot",
+    type: "text",
+    mediaId: "",
+    text: detail,
+    wamid: r.wamid,
+    status: r.ok ? "sent" : "failed",
+    statusRank: r.ok ? 1 : 4,
     createdAt: new Date().toISOString(),
   });
 }
@@ -354,7 +433,6 @@ async function sendImageLink(to: string, url: string, caption: string) {
   return { ok: res.ok, wamid: data?.messages?.[0]?.id || "", error: data?.error?.message || "" };
 }
 
-
 /**
  * Process a single inbound message end-to-end: dedupe, log, notify, and apply the
  * block / account-linking / opt-out / greeting / away / AI reply rules in order.
@@ -373,13 +451,17 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
     const target = msg.reaction?.message_id;
     if (target) {
       const emoji = msg.reaction?.emoji || "";
-      await chats.updateOne({ wamid: target }, emoji ? { $set: { reaction: emoji } } : { $unset: { reaction: "" } });
+      await chats.updateOne(
+        { wamid: target },
+        emoji ? { $set: { reaction: emoji } } : { $unset: { reaction: "" } },
+      );
     }
     return;
   }
 
   // Meta retries webhooks — never process the same message twice.
-  if (wamid && (await chats.findOne({ wamid, direction: "in" }, { projection: { _id: 1 } }))) return;
+  if (wamid && (await chats.findOne({ wamid, direction: "in" }, { projection: { _id: 1 } })))
+    return;
 
   // Every customer-visible message kind is understood. Location and shared
   // contacts have no media — they become rich text (with a maps link).
@@ -387,21 +469,39 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
   // tapped title, so keyword rules and the AI see them like typed words.
   const kind = msg.type || "";
   const type =
-    kind === "image" || kind === "text" || kind === "document" || kind === "audio" ||
-    kind === "video" || kind === "sticker"
+    kind === "image" ||
+    kind === "text" ||
+    kind === "document" ||
+    kind === "audio" ||
+    kind === "video" ||
+    kind === "sticker"
       ? kind
-      : kind === "location" || kind === "contacts" || kind === "interactive" || kind === "order" ? "text"
-      : "other";
-  const filename = kind === "document" ? String(msg.document?.filename || "file").slice(0, 120) : "";
+      : kind === "location" || kind === "contacts" || kind === "interactive" || kind === "order"
+        ? "text"
+        : "other";
+  const filename =
+    kind === "document" ? String(msg.document?.filename || "file").slice(0, 120) : "";
 
   let text: string;
   switch (kind) {
-    case "text": text = String(msg.text?.body || "").slice(0, 2000); break;
-    case "image": text = String(msg.image?.caption || "📷 Photo").slice(0, 500); break;
-    case "document": text = `📄 ${filename}`; break;
-    case "audio": text = msg.audio?.voice ? "🎤 Voice message" : "🎵 Audio"; break;
-    case "video": text = String(msg.video?.caption || "🎥 Video").slice(0, 500); break;
-    case "sticker": text = "💟 Sticker"; break;
+    case "text":
+      text = String(msg.text?.body || "").slice(0, 2000);
+      break;
+    case "image":
+      text = String(msg.image?.caption || "📷 Photo").slice(0, 500);
+      break;
+    case "document":
+      text = `📄 ${filename}`;
+      break;
+    case "audio":
+      text = msg.audio?.voice ? "🎤 Voice message" : "🎵 Audio";
+      break;
+    case "video":
+      text = String(msg.video?.caption || "🎥 Video").slice(0, 500);
+      break;
+    case "sticker":
+      text = "💟 Sticker";
+      break;
     case "location": {
       const { latitude, longitude, name: locName, address } = msg.location || {};
       const label = [locName, address].filter(Boolean).join(", ") || "Shared location";
@@ -411,41 +511,58 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
     case "contacts": {
       const cards = (msg.contacts || []).map((c) => {
         const nm = c.name?.formatted_name || "Contact";
-        const ph = (c.phones || []).map((p) => p.phone).filter(Boolean).join(", ");
+        const ph = (c.phones || [])
+          .map((p) => p.phone)
+          .filter(Boolean)
+          .join(", ");
         return ph ? `${nm} (${ph})` : nm;
       });
       text = `👤 ${cards.join(" · ") || "Contact card"}`.slice(0, 1000);
       break;
     }
     case "interactive":
-      text = String(msg.interactive?.button_reply?.title || msg.interactive?.list_reply?.title || "").slice(0, 200) || "[button]";
+      text =
+        String(
+          msg.interactive?.button_reply?.title || msg.interactive?.list_reply?.title || "",
+        ).slice(0, 200) || "[button]";
       break;
     case "order": {
       const n = (msg.order?.product_items || []).reduce((a, i) => a + (i.quantity || 0), 0);
       text = `🛒 Sent a cart (${n} item${n === 1 ? "" : "s"})`;
       break;
     }
-    default: text = "[The customer sent an unsupported message type — ask them to type their question]";
+    default:
+      text = "[The customer sent an unsupported message type — ask them to type their question]";
   }
 
   const mediaId =
-    kind === "image" ? msg.image?.id || ""
-    : kind === "document" ? msg.document?.id || ""
-    : kind === "audio" ? msg.audio?.id || ""
-    : kind === "video" ? msg.video?.id || ""
-    : kind === "sticker" ? msg.sticker?.id || ""
-    : "";
+    kind === "image"
+      ? msg.image?.id || ""
+      : kind === "document"
+        ? msg.document?.id || ""
+        : kind === "audio"
+          ? msg.audio?.id || ""
+          : kind === "video"
+            ? msg.video?.id || ""
+            : kind === "sticker"
+              ? msg.sticker?.id || ""
+              : "";
   const now = Date.now();
 
   // First message ever from this number? (checked before inserting)
   const isFirstContact = !(await chats.findOne({ phone: from }, { projection: { _id: 1 } }));
 
   await chats.insertOne({
-    phone: from, name, direction: "in", by: "customer",
-    type: type === "other" ? "text" : type, mediaId,
+    phone: from,
+    name,
+    direction: "in",
+    by: "customer",
+    type: type === "other" ? "text" : type,
+    mediaId,
     ...(filename ? { filename } : {}),
     text: type === "other" ? "[unsupported message type]" : text,
-    wamid, createdAt: new Date(now).toISOString(),
+    wamid,
+    createdAt: new Date(now).toISOString(),
   });
 
   const settings = await db.collection("wa_settings").findOne({ phone: from });
@@ -457,7 +574,11 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
   await autoRouteConversation(db, from, type === "text" ? text : "");
 
   if (!settings?.muted) {
-    await sendPush(db, (settings?.customName || name || "+" + from), type === "image" ? "📷 Photo" : text).catch(() => {});
+    await sendPush(
+      db,
+      settings?.customName || name || "+" + from,
+      type === "image" ? "📷 Photo" : text,
+    ).catch(() => {});
   }
 
   // ---- Growth attribution (Service I, #53/#54) ---------------------------
@@ -481,16 +602,17 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
   if (await isCommerceOn()) {
     // 1. Product-message taps carry structured ids: "order:<id>[:<variantId>]" /
     //    "info:<id>". Buttons AND list rows (the variant picker) come back here.
-    const tappedId = kind === "interactive"
-      ? String(msg.interactive?.button_reply?.id || msg.interactive?.list_reply?.id || "")
-      : "";
+    const tappedId =
+      kind === "interactive"
+        ? String(msg.interactive?.button_reply?.id || msg.interactive?.list_reply?.id || "")
+        : "";
     if (tappedId.startsWith("order:") || tappedId.startsWith("info:")) {
       await handleProductButtonTap(from, tappedId).catch(() => {});
       return;
     }
     // 2. Arrived from a public product link (/p/<slug> → "Order on WhatsApp"):
     //    the prefilled text carries [#productId.variantId] → confirmation card.
-    if (type === "text" && text && await handleProductLinkRef(from, text).catch(() => false)) {
+    if (type === "text" && text && (await handleProductLinkRef(from, text).catch(() => false))) {
       return;
     }
     // 3. Native Meta-catalog carts (only arrive when Commerce Manager is connected).
@@ -505,9 +627,10 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
   // reply before any keyword rule or the AI can answer it. Runs after commerce
   // so an order tap still wins, and is skipped when the module is off.
   if (await isFormsOn()) {
-    const formTapId = kind === "interactive"
-      ? String(msg.interactive?.button_reply?.id || msg.interactive?.list_reply?.id || "")
-      : "";
+    const formTapId =
+      kind === "interactive"
+        ? String(msg.interactive?.button_reply?.id || msg.interactive?.list_reply?.id || "")
+        : "";
 
     // Booking taps are stateless ids — check them before the form session so a
     // "pick a time" tap is never swallowed by an unrelated open form.
@@ -534,8 +657,12 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
   // OPTIONAL integration with an external account system — only active when
   // accountLinkApi + internalApiKey are configured. Off in a stock install.
   const appCfg = await getAppConfig();
-  if (appCfg.accountLinkApi && appCfg.internalApiKey &&
-      type === "text" && /^FLOWR?-[A-Z0-9]{4,8}$/i.test(text.trim())) {
+  if (
+    appCfg.accountLinkApi &&
+    appCfg.internalApiKey &&
+    type === "text" &&
+    /^FLOWR?-[A-Z0-9]{4,8}$/i.test(text.trim())
+  ) {
     const isReset = /^FLOWR-/i.test(text.trim());
     let replyText = isReset
       ? "❌ That reset code is invalid or expired. Please start the reset again from the website."
@@ -550,13 +677,28 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
       if (r.ok && d?.data?.action === "link") {
         replyText = `✅ Verified! This WhatsApp number is now confirmed on your account *${d.data.username}*. You can use it to recover your password anytime. 🔒`;
       } else if (r.ok && d?.data?.action === "reset") {
-        replyText = "✅ Verified! Go back to the website — you can set your new password on the page you started from. 🔑";
+        replyText =
+          "✅ Verified! Go back to the website — you can set your new password on the page you started from. 🔑";
       } else if (r.status === 409) {
         replyText = "⚠️ " + (d?.message || "This code was issued for a different number.");
       }
-    } catch { replyText = "Sorry, verification is temporarily unavailable — please try again in a minute."; }
+    } catch {
+      replyText = "Sorry, verification is temporarily unavailable — please try again in a minute.";
+    }
     const s = await sendText(from, replyText);
-    await chats.insertOne({ phone: from, name, direction: "out", by: "bot", type: "text", mediaId: "", text: replyText, wamid: s.wamid, status: s.ok ? "sent" : "failed", statusRank: s.ok ? 1 : 4, createdAt: new Date().toISOString() });
+    await chats.insertOne({
+      phone: from,
+      name,
+      direction: "out",
+      by: "bot",
+      type: "text",
+      mediaId: "",
+      text: replyText,
+      wamid: s.wamid,
+      status: s.ok ? "sent" : "failed",
+      statusRank: s.ok ? 1 : 4,
+      createdAt: new Date().toISOString(),
+    });
     return;
   }
 
@@ -564,15 +706,44 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
   if (type === "text") {
     const kw = text.trim().toLowerCase();
     if (["stop", "unsubscribe"].includes(kw)) {
-      await db.collection("wa_settings").updateOne({ phone: from }, { $set: { phone: from, optedOut: true } }, { upsert: true });
-      const r = await sendText(from, "You've been unsubscribed from our broadcast messages. Reply START anytime to opt back in. 🙏");
-      await chats.insertOne({ phone: from, name, direction: "out", by: "bot", type: "text", mediaId: "", text: "You've been unsubscribed from our broadcast messages. Reply START anytime to opt back in. 🙏", wamid: r.wamid, status: r.ok ? "sent" : "failed", statusRank: r.ok ? 1 : 4, createdAt: new Date().toISOString() });
+      await db
+        .collection("wa_settings")
+        .updateOne({ phone: from }, { $set: { phone: from, optedOut: true } }, { upsert: true });
+      const r = await sendText(
+        from,
+        "You've been unsubscribed from our broadcast messages. Reply START anytime to opt back in. 🙏",
+      );
+      await chats.insertOne({
+        phone: from,
+        name,
+        direction: "out",
+        by: "bot",
+        type: "text",
+        mediaId: "",
+        text: "You've been unsubscribed from our broadcast messages. Reply START anytime to opt back in. 🙏",
+        wamid: r.wamid,
+        status: r.ok ? "sent" : "failed",
+        statusRank: r.ok ? 1 : 4,
+        createdAt: new Date().toISOString(),
+      });
       return;
     }
     if (["start", "subscribe"].includes(kw) && settings?.optedOut) {
       await db.collection("wa_settings").updateOne({ phone: from }, { $set: { optedOut: false } });
       const r = await sendText(from, "Welcome back! You'll receive our updates again. ✅");
-      await chats.insertOne({ phone: from, name, direction: "out", by: "bot", type: "text", mediaId: "", text: "Welcome back! You'll receive our updates again. ✅", wamid: r.wamid, status: r.ok ? "sent" : "failed", statusRank: r.ok ? 1 : 4, createdAt: new Date().toISOString() });
+      await chats.insertOne({
+        phone: from,
+        name,
+        direction: "out",
+        by: "bot",
+        type: "text",
+        mediaId: "",
+        text: "Welcome back! You'll receive our updates again. ✅",
+        wamid: r.wamid,
+        status: r.ok ? "sent" : "failed",
+        statusRank: r.ok ? 1 : 4,
+        createdAt: new Date().toISOString(),
+      });
       return;
     }
   }
@@ -583,16 +754,25 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
   // quick-reply buttons configured (#26) it becomes an interactive menu.
   if (isFirstContact && config?.greetingOn && config?.greetingText) {
     const greetButtons = (Array.isArray(config.greetingButtons) ? config.greetingButtons : [])
-      .map((b: unknown) => String(b || "").trim()).filter(Boolean).slice(0, 3);
-    const g = greetButtons.length > 0
-      ? await sendButtons(from, String(config.greetingText), greetButtons)
-      : await sendText(from, String(config.greetingText));
+      .map((b: unknown) => String(b || "").trim())
+      .filter(Boolean)
+      .slice(0, 3);
+    const g =
+      greetButtons.length > 0
+        ? await sendButtons(from, String(config.greetingText), greetButtons)
+        : await sendText(from, String(config.greetingText));
     await chats.insertOne({
-      phone: from, name, direction: "out", by: "bot", type: "text", mediaId: "",
+      phone: from,
+      name,
+      direction: "out",
+      by: "bot",
+      type: "text",
+      mediaId: "",
       text: String(config.greetingText),
       ...(greetButtons.length > 0 ? { buttons: greetButtons } : {}),
       wamid: g.wamid,
-      status: g.ok ? "sent" : "failed", statusRank: g.ok ? 1 : 4,
+      status: g.ok ? "sent" : "failed",
+      statusRank: g.ok ? 1 : 4,
       createdAt: new Date(now + 1).toISOString(),
     });
   }
@@ -603,18 +783,31 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
 
     // Human handoff (#30): stop the bot, give the chat an owner, alert the team.
     if (matchesHandoff(text, auto.handoff)) {
-      await db.collection("wa_settings").updateOne(
-        { phone: from },
-        { $set: { phone: from, aiEnabled: false, status: "open" } },
-        { upsert: true },
-      );
+      await db
+        .collection("wa_settings")
+        .updateOne(
+          { phone: from },
+          { $set: { phone: from, aiEnabled: false, status: "open" } },
+          { upsert: true },
+        );
       await autoRouteConversation(db, from, text); // owner via routing rules / round-robin
-      await sendPush(db, "🙋 Agent requested", `${settings?.customName || name || "+" + from} wants to talk to a human`).catch(() => {});
+      await sendPush(
+        db,
+        "🙋 Agent requested",
+        `${settings?.customName || name || "+" + from} wants to talk to a human`,
+      ).catch(() => {});
       const h = await sendText(from, auto.handoff.reply);
       await chats.insertOne({
-        phone: from, name, direction: "out", by: "bot", type: "text", mediaId: "",
-        text: auto.handoff.reply, wamid: h.wamid,
-        status: h.ok ? "sent" : "failed", statusRank: h.ok ? 1 : 4,
+        phone: from,
+        name,
+        direction: "out",
+        by: "bot",
+        type: "text",
+        mediaId: "",
+        text: auto.handoff.reply,
+        wamid: h.wamid,
+        status: h.ok ? "sent" : "failed",
+        statusRank: h.ok ? 1 : 4,
         createdAt: new Date().toISOString(),
       });
       return;
@@ -631,13 +824,18 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
           ? await sendButtons(from, rule.replyText, rule.buttons)
           : await sendText(from, rule.replyText);
       await chats.insertOne({
-        phone: from, name, direction: "out", by: "bot",
-        type: rule.imageUrl ? "image" : "text", mediaId: "",
+        phone: from,
+        name,
+        direction: "out",
+        by: "bot",
+        type: rule.imageUrl ? "image" : "text",
+        mediaId: "",
         ...(rule.imageUrl ? { imageUrl: rule.imageUrl } : {}),
         ...(!rule.imageUrl && rule.buttons.length > 0 ? { buttons: rule.buttons } : {}),
         text: rule.replyText || "📷 Photo",
         wamid: r.wamid,
-        status: r.ok ? "sent" : "failed", statusRank: r.ok ? 1 : 4,
+        status: r.ok ? "sent" : "failed",
+        statusRank: r.ok ? 1 : 4,
         createdAt: new Date().toISOString(),
       });
       return; // answered — never fall through to the AI
@@ -648,19 +846,34 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
   if (settings?.aiEnabled === false) {
     if (config?.awayOn && config?.awayText) {
       const tz = String(config.timezone || appCfg.timezone || "UTC");
-      const npt = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
-      const start = String(config.awayStart || "21:00"), end = String(config.awayEnd || "09:00");
-      const isAway = start > end ? (npt >= start || npt < end) : (npt >= start && npt < end);
+      const npt = new Intl.DateTimeFormat("en-GB", {
+        timeZone: tz,
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(new Date());
+      const start = String(config.awayStart || "21:00"),
+        end = String(config.awayEnd || "09:00");
+      const isAway = start > end ? npt >= start || npt < end : npt >= start && npt < end;
       const lastAway = settings?.lastAwayAt ? new Date(settings.lastAwayAt).getTime() : 0;
       if (isAway && Date.now() - lastAway > 12 * 3600 * 1000) {
         const a = await sendText(from, String(config.awayText));
         await chats.insertOne({
-          phone: from, name, direction: "out", by: "bot", type: "text", mediaId: "",
-          text: String(config.awayText), wamid: a.wamid,
-          status: a.ok ? "sent" : "failed", statusRank: a.ok ? 1 : 4,
+          phone: from,
+          name,
+          direction: "out",
+          by: "bot",
+          type: "text",
+          mediaId: "",
+          text: String(config.awayText),
+          wamid: a.wamid,
+          status: a.ok ? "sent" : "failed",
+          statusRank: a.ok ? 1 : 4,
           createdAt: new Date().toISOString(),
         });
-        await db.collection("wa_settings").updateOne({ phone: from }, { $set: { lastAwayAt: new Date().toISOString() } });
+        await db
+          .collection("wa_settings")
+          .updateOne({ phone: from }, { $set: { lastAwayAt: new Date().toISOString() } });
       }
     }
     return;
@@ -671,7 +884,11 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
 
   // Spam guard: max 12 inbound messages per 10 minutes per number.
   const since = new Date(now - 600000).toISOString();
-  const recent = await chats.countDocuments({ phone: from, direction: "in", createdAt: { $gte: since } });
+  const recent = await chats.countDocuments({
+    phone: from,
+    direction: "in",
+    createdAt: { $gte: since },
+  });
   if (recent >= 12) return;
 
   // Ask the configured AI backend (Settings → AI Integration). Mode "off" = a
@@ -714,9 +931,16 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
 
   const r = await sendText(from, reply);
   await chats.insertOne({
-    phone: from, name, direction: "out", by: "bot", type: "text", mediaId: "",
-    text: reply.slice(0, 4000), wamid: r.wamid,
-    status: r.ok ? "sent" : "failed", statusRank: r.ok ? 1 : 4,
+    phone: from,
+    name,
+    direction: "out",
+    by: "bot",
+    type: "text",
+    mediaId: "",
+    text: reply.slice(0, 4000),
+    wamid: r.wamid,
+    status: r.ok ? "sent" : "failed",
+    statusRank: r.ok ? 1 : 4,
     ...(r.ok ? {} : { statusError: r.error }),
     createdAt: new Date().toISOString(),
   });

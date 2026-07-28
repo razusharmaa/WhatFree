@@ -19,7 +19,7 @@ export const MAX_BUTTONS = 3;
 export const MAX_ROWS = 10;
 
 export const clip = (s: string, n: number) =>
-  (s || "").length > n ? `${(s || "").slice(0, n - 1)}…` : (s || "");
+  (s || "").length > n ? `${(s || "").slice(0, n - 1)}…` : s || "";
 
 export type Choice = { id: string; title: string; description?: string };
 
@@ -61,14 +61,16 @@ export function listPayload(
       ...(opts.footer ? { footer: { text: clip(opts.footer, HEADER_MAX) } } : {}),
       action: {
         button: clip(opts.button || "Choose", BUTTON_TITLE_MAX),
-        sections: [{
-          title: clip(opts.sectionTitle || "Options", SECTION_TITLE_MAX),
-          rows: choices.slice(0, MAX_ROWS).map((c) => ({
-            id: c.id,
-            title: clip(c.title, ROW_TITLE_MAX),
-            ...(c.description ? { description: clip(c.description, ROW_DESC_MAX) } : {}),
-          })),
-        }],
+        sections: [
+          {
+            title: clip(opts.sectionTitle || "Options", SECTION_TITLE_MAX),
+            rows: choices.slice(0, MAX_ROWS).map((c) => ({
+              id: c.id,
+              title: clip(c.title, ROW_TITLE_MAX),
+              ...(c.description ? { description: clip(c.description, ROW_DESC_MAX) } : {}),
+            })),
+          },
+        ],
       },
     },
   };
@@ -96,17 +98,25 @@ export async function sendInteractive(
     const data = await res.json().catch(() => ({}));
     ok = res.ok;
     wamid = data?.messages?.[0]?.id || "";
-  } catch { /* logged as failed below */ }
+  } catch {
+    /* logged as failed below */
+  }
 
   const db = await getDb();
   await db.collection("wachats").insertOne({
-    phone: to, name: "", direction: "out", by: "bot",
+    phone: to,
+    name: "",
+    direction: "out",
+    by: "bot",
     type: opts.imageUrl ? "image" : "text",
-    imageUrl: opts.imageUrl || "", mediaId: "",
+    imageUrl: opts.imageUrl || "",
+    mediaId: "",
     ...(opts.buttons ? { buttons: opts.buttons } : {}),
     ...(opts.author ? { author: opts.author } : {}),
     text: logText,
-    wamid, status: ok ? "sent" : "failed", statusRank: ok ? 1 : 4,
+    wamid,
+    status: ok ? "sent" : "failed",
+    statusRank: ok ? 1 : 4,
     createdAt: new Date().toISOString(),
   });
   return { ok, wamid };

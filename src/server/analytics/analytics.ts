@@ -64,9 +64,12 @@ async function loadWindow(days: number): Promise<Msg[]> {
   // blow the 32MB sort limit on a big window. Reversing afterwards gives
   // ascending time within each phone, which is all the walk needs (it resets
   // its state whenever the phone changes, so phone order is irrelevant).
-  const rows = await db.collection("wachats")
-    .find({ createdAt: { $gte: since }, ...NOT_NOTE },
-      { projection: { phone: 1, direction: 1, by: 1, author: 1, createdAt: 1, _id: 0 } })
+  const rows = await db
+    .collection("wachats")
+    .find(
+      { createdAt: { $gte: since }, ...NOT_NOTE },
+      { projection: { phone: 1, direction: 1, by: 1, author: 1, createdAt: 1, _id: 0 } },
+    )
     .sort({ phone: 1, createdAt: -1 })
     .limit(MAX_SCAN)
     .toArray();
@@ -87,7 +90,10 @@ function firstResponseGaps(msgs: Msg[]): { gaps: number[]; byAgent: Map<string, 
   let waitingSince = 0;
 
   for (const m of msgs) {
-    if (m.phone !== phone) { phone = m.phone; waitingSince = 0; }
+    if (m.phone !== phone) {
+      phone = m.phone;
+      waitingSince = 0;
+    }
     const t = new Date(m.createdAt).getTime();
     if (!Number.isFinite(t)) continue;
 
@@ -95,7 +101,8 @@ function firstResponseGaps(msgs: Msg[]): { gaps: number[]; byAgent: Map<string, 
       if (!waitingSince) waitingSince = t; // start the clock on the first unanswered message
     } else if (isHuman(m) && waitingSince) {
       const mins = Math.round(((t - waitingSince) / 60_000) * 10) / 10;
-      if (mins >= 0 && mins <= 60 * 24 * 7) { // ignore absurd gaps (imports, backfills)
+      if (mins >= 0 && mins <= 60 * 24 * 7) {
+        // ignore absurd gaps (imports, backfills)
         gaps.push(mins);
         const who = m.author || "unassigned";
         if (!byAgent.has(who)) byAgent.set(who, []);
@@ -108,7 +115,10 @@ function firstResponseGaps(msgs: Msg[]): { gaps: number[]; byAgent: Map<string, 
 }
 
 export async function overview(days: number): Promise<{
-  kpis: Kpis; daily: DayPoint[]; hourly: HourPoint[]; truncated: boolean;
+  kpis: Kpis;
+  daily: DayPoint[];
+  hourly: HourPoint[];
+  truncated: boolean;
 }> {
   const db = await getDb();
   const tz = (await getAppConfig()).timezone || "UTC";
@@ -122,37 +132,47 @@ export async function overview(days: number): Promise<{
   // $facet so all three roll-ups share ONE pass over the window. Run as three
   // separate aggregations this scanned the same documents three times.
   const [faceted, msgs] = await Promise.all([
-    db.collection("wachats").aggregate([
-      { $match: match },
-      {
-        $facet: {
-          // Bucket on the raw ISO string, NOT $toDate/$dateToString: createdAt
-          // is stored as a string, so those force a parse per document and
-          // measured 3.7s vs 0.57s for the substring at 100k. The UTC buckets
-          // are shifted into the business timezone in JS below — at most
-          // days×24 conversions, which is nothing.
-          buckets: [{
-            $group: {
-              _id: {
-                d: { $substrBytes: ["$createdAt", 0, 10] },
-                h: { $substrBytes: ["$createdAt", 11, 2] },
-                direction: "$direction",
-                by: "$by",
-              },
-              n: { $sum: 1 },
+    db
+      .collection("wachats")
+      .aggregate(
+        [
+          { $match: match },
+          {
+            $facet: {
+              // Bucket on the raw ISO string, NOT $toDate/$dateToString: createdAt
+              // is stored as a string, so those force a parse per document and
+              // measured 3.7s vs 0.57s for the substring at 100k. The UTC buckets
+              // are shifted into the business timezone in JS below — at most
+              // days×24 conversions, which is nothing.
+              buckets: [
+                {
+                  $group: {
+                    _id: {
+                      d: { $substrBytes: ["$createdAt", 0, 10] },
+                      h: { $substrBytes: ["$createdAt", 11, 2] },
+                      direction: "$direction",
+                      by: "$by",
+                    },
+                    n: { $sum: 1 },
+                  },
+                },
+              ],
+              inPhones: [
+                { $match: { direction: "in" } },
+                { $group: { _id: "$phone" } },
+                { $count: "n" },
+              ],
+              replyPhones: [
+                { $match: { direction: "out", by: "admin" } },
+                { $group: { _id: "$phone" } },
+                { $count: "n" },
+              ],
             },
-          }],
-          inPhones: [
-            { $match: { direction: "in" } },
-            { $group: { _id: "$phone" } }, { $count: "n" },
-          ],
-          replyPhones: [
-            { $match: { direction: "out", by: "admin" } },
-            { $group: { _id: "$phone" } }, { $count: "n" },
-          ],
-        },
-      },
-    ], { allowDiskUse: true }).toArray(),
+          },
+        ],
+        { allowDiskUse: true },
+      )
+      .toArray(),
     loadWindow(days),
   ]);
 
@@ -165,7 +185,9 @@ export async function overview(days: number): Promise<{
   const inPhones = facet.inPhones || [];
   const replyPhones = facet.replyPhones || [];
 
-  let received = 0, botSent = 0, humanSent = 0;
+  let received = 0,
+    botSent = 0,
+    humanSent = 0;
   const dayMap = new Map<string, DayPoint>();
   const hours = Array.from({ length: 24 }, (_, hour) => ({ hour, messages: 0 }));
 
@@ -185,11 +207,13 @@ export async function overview(days: number): Promise<{
     const n = b.n;
     const point = dayMap.get(local.day) || { day: local.day, received: 0, sent: 0 };
     if (id.direction === "in") {
-      received += n; point.received += n;
+      received += n;
+      point.received += n;
       hours[local.hour].messages += n; // when customers actually write — staffing signal
     } else {
       point.sent += n;
-      if (id.by === "admin") humanSent += n; else botSent += n;
+      if (id.by === "admin") humanSent += n;
+      else botSent += n;
     }
     dayMap.set(local.day, point);
   }
@@ -200,7 +224,8 @@ export async function overview(days: number): Promise<{
   // "New" = first ever message falls inside the window. Read from the per-chat
   // rollup: a distinct() over the whole message collection is a full scan and
   // returns one giant array bounded by the 16MB BSON limit.
-  const newContacts = await db.collection("wa_chat_rollup")
+  const newContacts = await db
+    .collection("wa_chat_rollup")
     .countDocuments({ firstAt: { $gte: since } });
 
   const { gaps } = firstResponseGaps(msgs);
@@ -249,10 +274,13 @@ export async function agentPerformance(days: number): Promise<AgentRow[]> {
   }
 
   // Resolutions are tracked on the conversation record, not the message stream.
-  const resolvedRows = await db.collection("wa_settings").aggregate([
-    { $match: { status: "resolved", assignedTo: { $nin: ["", null] } } },
-    { $group: { _id: "$assignedTo", n: { $sum: 1 } } },
-  ]).toArray();
+  const resolvedRows = await db
+    .collection("wa_settings")
+    .aggregate([
+      { $match: { status: "resolved", assignedTo: { $nin: ["", null] } } },
+      { $group: { _id: "$assignedTo", n: { $sum: 1 } } },
+    ])
+    .toArray();
   const resolved = new Map(resolvedRows.map((r) => [String(r._id), r.n as number]));
 
   const agents = new Set([...replies.keys(), ...resolved.keys()]);
@@ -269,24 +297,36 @@ export async function agentPerformance(days: number): Promise<AgentRow[]> {
 }
 
 export type CampaignRow = {
-  id: string; name: string; createdAt: string;
-  total: number; delivered: number; read: number; failed: number;
-  deliveredPct: number; readPct: number;
+  id: string;
+  name: string;
+  createdAt: string;
+  total: number;
+  delivered: number;
+  read: number;
+  failed: number;
+  deliveredPct: number;
+  readPct: number;
 };
 
 /** Delivery performance of recent broadcasts (#56). */
 export async function campaignAnalytics(limit = 8): Promise<CampaignRow[]> {
   const db = await getDb();
-  const camps = await db.collection("wa_campaigns")
+  const camps = await db
+    .collection("wa_campaigns")
     .find({}, { projection: { name: 1, createdAt: 1 } })
-    .sort({ createdAt: -1 }).limit(limit).toArray();
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .toArray();
   if (camps.length === 0) return [];
 
   const ids = camps.map((c) => String(c._id));
-  const counts = await db.collection("wa_campaign_msgs").aggregate([
-    { $match: { campaignId: { $in: ids } } },
-    { $group: { _id: { campaignId: "$campaignId", status: "$status" }, n: { $sum: 1 } } },
-  ]).toArray();
+  const counts = await db
+    .collection("wa_campaign_msgs")
+    .aggregate([
+      { $match: { campaignId: { $in: ids } } },
+      { $group: { _id: { campaignId: "$campaignId", status: "$status" }, n: { $sum: 1 } } },
+    ])
+    .toArray();
 
   const per = new Map<string, Record<string, number>>();
   for (const c of counts) {

@@ -20,16 +20,22 @@ export default function DocsIndex() {
     <div className="min-w-0">
       <h1 className="text-[28px] font-semibold tracking-tight sm:text-[32px]">Documentation</h1>
       <p className="mt-2 max-w-2xl text-[16px] leading-relaxed text-muted-foreground">
-        Every configuration screen in {APP_NAME}, explained — what each field wants, why something is
-        greyed out, and what to check when nothing happens. New here? Start with{" "}
-        <Link href="/docs/getting-started" className="font-medium text-[#008069] underline underline-offset-2 dark:text-[#25d366]">
+        Every configuration screen in {APP_NAME}, explained — what each field wants, why something
+        is greyed out, and what to check when nothing happens. New here? Start with{" "}
+        <Link
+          href="/docs/getting-started"
+          className="font-medium text-[#008069] underline underline-offset-2 dark:text-[#25d366]"
+        >
           Getting started
-        </Link>.
+        </Link>
+        .
       </p>
 
       {groups.map((g) => (
         <section key={g.group} className="mt-9">
-          <h2 className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">{g.group}</h2>
+          <h2 className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
+            {g.group}
+          </h2>
           <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">
             {g.pages.map((p) => (
               <li key={p.slug}>
@@ -41,7 +47,9 @@ export default function DocsIndex() {
                     {p.title}
                     <ArrowRight className="h-3.5 w-3.5 opacity-0 transition group-hover:opacity-60" />
                   </span>
-                  <span className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">{p.summary}</span>
+                  <span className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">
+                    {p.summary}
+                  </span>
                 </Link>
               </li>
             ))}

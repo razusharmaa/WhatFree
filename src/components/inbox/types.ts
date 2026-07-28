@@ -38,8 +38,7 @@ export type Viewer = { username: string; name: string; typing: boolean };
 
 /** Sidebar filter tabs: built-in workflow tabs, or "label:<id>" for a label chip. */
 export type ChatFilter =
-  | "all" | "unread" | "mine" | "unassigned" | "pending" | "resolved" | "snoozed"
-  | `label:${string}`;
+  "all" | "unread" | "mine" | "unassigned" | "pending" | "resolved" | "snoozed" | `label:${string}`;
 
 /** Business-hours / auto-message settings (greeting + away + commerce). */
 export type Biz = {

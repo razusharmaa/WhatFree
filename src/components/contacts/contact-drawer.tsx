@@ -8,19 +8,40 @@ import * as React from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import {
-  Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
 } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Phone, Tag, Plus, X, Check, Loader2, Pencil, MessageSquareText, BellOff, Ban, ListChecks,
+  Phone,
+  Tag,
+  Plus,
+  X,
+  Check,
+  Loader2,
+  Pencil,
+  MessageSquareText,
+  BellOff,
+  Ban,
+  ListChecks,
 } from "lucide-react";
 import { initials } from "@/lib/format";
 import type { Label } from "@/components/inbox/types";
 import type { Contact } from "@/server/contacts/contacts";
 
-export function ContactDrawer({ phone, open, onClose, labels, onChanged, showOpenChat = false }: {
+export function ContactDrawer({
+  phone,
+  open,
+  onClose,
+  labels,
+  onChanged,
+  showOpenChat = false,
+}: {
   phone: string | null;
   open: boolean;
   onClose: () => void;
@@ -47,11 +68,20 @@ export function ContactDrawer({ phone, open, onClose, labels, onChanged, showOpe
       const res = await fetch(`/api/contacts/${encodeURIComponent(phone)}`);
       if (res.ok) setContact((await res.json()).contact);
       else setContact(null);
-    } catch { setContact(null); } finally { setLoading(false); }
+    } catch {
+      setContact(null);
+    } finally {
+      setLoading(false);
+    }
   }, [phone]);
 
   React.useEffect(() => {
-    if (open) { setEditingName(false); setAttrKey(""); setAttrVal(""); load(); }
+    if (open) {
+      setEditingName(false);
+      setAttrKey("");
+      setAttrVal("");
+      load();
+    }
   }, [open, load]);
 
   const patch = async (body: Record<string, unknown>, okMsg: string) => {
@@ -63,20 +93,30 @@ export function ContactDrawer({ phone, open, onClose, labels, onChanged, showOpe
       body: JSON.stringify(body),
     });
     setBusy(false);
-    if (res.ok) { toast.success(okMsg); await load(); onChanged?.(); return true; }
+    if (res.ok) {
+      toast.success(okMsg);
+      await load();
+      onChanged?.();
+      return true;
+    }
     toast.error((await res.json().catch(() => ({}))).error || "Could not save");
     return false;
   };
 
   const saveName = async () => {
-    if (await patch({ customName: nameDraft.trim() }, nameDraft.trim() ? "Name saved" : "Name reset")) {
+    if (
+      await patch({ customName: nameDraft.trim() }, nameDraft.trim() ? "Name saved" : "Name reset")
+    ) {
       setEditingName(false);
     }
   };
 
   const addAttr = async () => {
     if (!attrKey.trim() || !attrVal.trim()) return;
-    if (await patch({ setAttrs: { [attrKey]: attrVal } }, "Attribute saved")) { setAttrKey(""); setAttrVal(""); }
+    if (await patch({ setAttrs: { [attrKey]: attrVal } }, "Attribute saved")) {
+      setAttrKey("");
+      setAttrVal("");
+    }
   };
 
   const toggleLabel = async (l: Label) => {
@@ -88,15 +128,25 @@ export function ContactDrawer({ phone, open, onClose, labels, onChanged, showOpe
       body: JSON.stringify({ labelId: l.id }),
     });
     setLabelBusy(null);
-    if (res.ok) { await load(); onChanged?.(); }
-    else toast.error((await res.json().catch(() => ({}))).error || "Could not update label");
+    if (res.ok) {
+      await load();
+      onChanged?.();
+    } else toast.error((await res.json().catch(() => ({}))).error || "Could not update label");
   };
 
   const c = contact;
 
   return (
-    <Sheet open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-md dark:bg-[#111b21]">
+    <Sheet
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
+    >
+      <SheetContent
+        side="right"
+        className="w-full gap-0 overflow-y-auto p-0 sm:max-w-md dark:bg-[#111b21]"
+      >
         {/* identity header */}
         <SheetHeader className="items-center gap-1 border-b bg-[#f0f2f5] px-6 pb-5 pt-8 text-center dark:border-[#222d34] dark:bg-[#202c33]">
           <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#00a884]/15 text-2xl font-bold text-[#008069] dark:text-[#25d366]">
@@ -107,21 +157,39 @@ export function ContactDrawer({ phone, open, onClose, labels, onChanged, showOpe
               <Input
                 value={nameDraft}
                 onChange={(e) => setNameDraft(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") saveName(); }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") saveName();
+                }}
                 placeholder={c?.profileName || "Contact name"}
                 autoFocus
                 className="h-9 text-center"
               />
-              <button onClick={saveName} disabled={busy} aria-label="Save name" className="rounded-full p-2 text-[#00a884] hover:bg-[#00a884]/10">
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+              <button
+                onClick={saveName}
+                disabled={busy}
+                aria-label="Save name"
+                className="rounded-full p-2 text-[#00a884] hover:bg-[#00a884]/10"
+              >
+                {busy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Check className="h-4 w-4" />
+                )}
               </button>
             </div>
           ) : (
             <SheetTitle className="flex items-center justify-center gap-1.5 pt-1 text-lg">
-              {loading ? <Skeleton className="h-6 w-36" /> : (c?.name || (c ? "+" + c.phone : "Contact"))}
+              {loading ? (
+                <Skeleton className="h-6 w-36" />
+              ) : (
+                c?.name || (c ? "+" + c.phone : "Contact")
+              )}
               {c && (
                 <button
-                  onClick={() => { setNameDraft(c.customName || ""); setEditingName(true); }}
+                  onClick={() => {
+                    setNameDraft(c.customName || "");
+                    setEditingName(true);
+                  }}
                   aria-label="Edit name"
                   className="rounded-full p-1.5 text-muted-foreground transition hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10"
                 >
@@ -171,7 +239,9 @@ export function ContactDrawer({ phone, open, onClose, labels, onChanged, showOpe
               </div>
               <div className="rounded-xl bg-black/3 px-3 py-2.5 dark:bg-white/5">
                 <p className="text-lg font-semibold">
-                  {c.lastAt ? new Date(c.lastAt).toLocaleDateString([], { month: "short", day: "numeric" }) : "—"}
+                  {c.lastAt
+                    ? new Date(c.lastAt).toLocaleDateString([], { month: "short", day: "numeric" })
+                    : "—"}
                 </p>
                 <p className="text-[11px] text-muted-foreground">last activity</p>
               </div>
@@ -184,7 +254,9 @@ export function ContactDrawer({ phone, open, onClose, labels, onChanged, showOpe
               <Tag className="h-3 w-3" /> Labels
             </h3>
             {labels.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No labels yet — create them from the inbox filter row (✏️).</p>
+              <p className="text-xs text-muted-foreground">
+                No labels yet — create them from the inbox filter row (✏️).
+              </p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 {labels.map((l) => {
@@ -198,7 +270,11 @@ export function ContactDrawer({ phone, open, onClose, labels, onChanged, showOpe
                     >
                       <span className="h-2 w-2 rounded-full" style={{ background: l.color }} />
                       {l.name}
-                      {labelBusy === l.id ? <Loader2 className="h-3 w-3 animate-spin" /> : on && <Check className="h-3 w-3" />}
+                      {labelBusy === l.id ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        on && <Check className="h-3 w-3" />
+                      )}
                     </button>
                   );
                 })}
@@ -215,23 +291,34 @@ export function ContactDrawer({ phone, open, onClose, labels, onChanged, showOpe
               {c && Object.entries(c.attributes).length === 0 && (
                 <p className="text-xs text-muted-foreground">
                   Store anything about this contact — city, plan, budget… Attributes can be used as{" "}
-                  <code className="rounded bg-black/5 px-1 dark:bg-white/10">{"{{variables}}"}</code> in broadcasts.
+                  <code className="rounded bg-black/5 px-1 dark:bg-white/10">
+                    {"{{variables}}"}
+                  </code>{" "}
+                  in broadcasts.
                 </p>
               )}
-              {c && Object.entries(c.attributes).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => (
-                <div key={k} className="group flex items-center gap-2 rounded-lg bg-black/3 px-3 py-2 dark:bg-white/5">
-                  <span className="shrink-0 rounded bg-[#00a884]/12 px-1.5 py-0.5 text-[11px] font-semibold text-[#008069] dark:text-[#25d366]">{k}</span>
-                  <span className="min-w-0 flex-1 truncate text-sm">{v}</span>
-                  <button
-                    onClick={() => patch({ removeAttrs: [k] }, "Attribute removed")}
-                    disabled={busy}
-                    aria-label={`Remove ${k}`}
-                    className="rounded-full p-1 text-muted-foreground opacity-0 transition hover:bg-red-500/10 hover:text-red-500 group-hover:opacity-100"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
+              {c &&
+                Object.entries(c.attributes)
+                  .sort(([a], [b]) => a.localeCompare(b))
+                  .map(([k, v]) => (
+                    <div
+                      key={k}
+                      className="group flex items-center gap-2 rounded-lg bg-black/3 px-3 py-2 dark:bg-white/5"
+                    >
+                      <span className="shrink-0 rounded bg-[#00a884]/12 px-1.5 py-0.5 text-[11px] font-semibold text-[#008069] dark:text-[#25d366]">
+                        {k}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-sm">{v}</span>
+                      <button
+                        onClick={() => patch({ removeAttrs: [k] }, "Attribute removed")}
+                        disabled={busy}
+                        aria-label={`Remove ${k}`}
+                        className="rounded-full p-1 text-muted-foreground opacity-0 transition hover:bg-red-500/10 hover:text-red-500 group-hover:opacity-100"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
               {/* add form */}
               <div className="flex items-center gap-1.5 pt-1">
                 <Input
@@ -243,7 +330,9 @@ export function ContactDrawer({ phone, open, onClose, labels, onChanged, showOpe
                 <Input
                   value={attrVal}
                   onChange={(e) => setAttrVal(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") addAttr(); }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") addAttr();
+                  }}
                   placeholder="value (e.g. Pokhara)"
                   className="h-9 flex-1 text-[13px]"
                 />
@@ -254,7 +343,11 @@ export function ContactDrawer({ phone, open, onClose, labels, onChanged, showOpe
                   aria-label="Add attribute"
                   className="h-9 w-9 shrink-0 bg-[#00a884] hover:bg-[#008f72]"
                 >
-                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                  {busy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Plus className="h-4 w-4" />
+                  )}
                 </Button>
               </div>
             </div>

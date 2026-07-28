@@ -13,5 +13,7 @@ export function verifyPassword(password: string, stored: string): boolean {
     if (!saltHex || !keyHex) return false;
     const derived = crypto.scryptSync(password, Buffer.from(saltHex, "hex"), 32);
     return crypto.timingSafeEqual(derived, Buffer.from(keyHex, "hex"));
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }

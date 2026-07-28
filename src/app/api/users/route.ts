@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/server/auth/session";
-import { listUsers, createUser, updateUser, deleteUser, addApprovedEmail, getUserById } from "@/server/users/users";
+import {
+  listUsers,
+  createUser,
+  updateUser,
+  deleteUser,
+  addApprovedEmail,
+  getUserById,
+} from "@/server/users/users";
 import type { Role } from "@/server/auth/roles";
 import { logAudit } from "@/server/audit/audit";
 import { parseBody } from "@/server/validation/http";
@@ -26,7 +33,8 @@ export async function POST(req: Request) {
   const b = parsed.data;
 
   // Only admins may create/approve admin accounts.
-  if (b.role === "admin" && me.role !== "admin") return NextResponse.json({ error: FORBID_ADMIN }, { status: 403 });
+  if (b.role === "admin" && me.role !== "admin")
+    return NextResponse.json({ error: FORBID_ADMIN }, { status: 403 });
   try {
     if (b.email) {
       await addApprovedEmail(b.email, b.role, b.name); // Google login (no password)
@@ -37,7 +45,9 @@ export async function POST(req: Request) {
     // Audited after success only — never record an attempt that was rejected.
     await logAudit("user.create", { target: b.email || b.username || "", detail: `as ${b.role}` });
     return NextResponse.json({ ok: true });
-  } catch (e) { return NextResponse.json({ error: (e as Error).message }, { status: 400 }); }
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 400 });
+  }
 }
 
 export async function PATCH(req: Request) {
@@ -49,24 +59,35 @@ export async function PATCH(req: Request) {
   // Non-admins can neither modify an admin nor promote anyone to admin.
   if (me.role !== "admin") {
     const target = await getUserById(b.id);
-    if (target?.role === "admin" || b.role === "admin") return NextResponse.json({ error: FORBID_ADMIN }, { status: 403 });
+    if (target?.role === "admin" || b.role === "admin")
+      return NextResponse.json({ error: FORBID_ADMIN }, { status: 403 });
   }
   // Read the "before" state first — after the update the old role is gone.
   const before = await getUserById(b.id).catch(() => null);
   try {
-    await updateUser(b.id, { role: b.role as Role, password: b.password, disabled: b.disabled, name: b.name });
+    await updateUser(b.id, {
+      role: b.role as Role,
+      password: b.password,
+      disabled: b.disabled,
+      name: b.name,
+    });
     const who = before?.username || before?.email || b.id;
     if (b.role && before?.role && b.role !== before.role) {
       await logAudit("user.role", { target: who, detail: `${before.role} → ${b.role}` });
     }
     if (b.disabled !== undefined && b.disabled !== !!before?.disabled) {
-      await logAudit("user.disable", { target: who, detail: b.disabled ? "disabled" : "re-enabled" });
+      await logAudit("user.disable", {
+        target: who,
+        detail: b.disabled ? "disabled" : "re-enabled",
+      });
     }
     // A password reset by someone else is a security event in its own right.
-    if (b.password) await logAudit("session.revoke", { target: who, detail: "password reset by an admin" });
+    if (b.password)
+      await logAudit("session.revoke", { target: who, detail: "password reset by an admin" });
     return NextResponse.json({ ok: true });
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 400 });
   }
-  catch (e) { return NextResponse.json({ error: (e as Error).message }, { status: 400 }); }
 }
 
 export async function DELETE(req: Request) {
@@ -77,7 +98,8 @@ export async function DELETE(req: Request) {
   // Non-admins can't remove admin accounts.
   if (me.role !== "admin") {
     const target = await getUserById(id);
-    if (target?.role === "admin") return NextResponse.json({ error: FORBID_ADMIN }, { status: 403 });
+    if (target?.role === "admin")
+      return NextResponse.json({ error: FORBID_ADMIN }, { status: 403 });
   }
   // Identify them before the row disappears.
   const doomed = await getUserById(id).catch(() => null);
@@ -88,6 +110,7 @@ export async function DELETE(req: Request) {
       detail: doomed?.role ? `was ${doomed.role}` : "",
     });
     return NextResponse.json({ ok: true });
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 400 });
   }
-  catch (e) { return NextResponse.json({ error: (e as Error).message }, { status: 400 }); }
 }

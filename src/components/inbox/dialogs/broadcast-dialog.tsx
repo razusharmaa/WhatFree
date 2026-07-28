@@ -6,17 +6,34 @@
 // (#22), and paused-for-quality campaigns can be resumed (#23).
 import * as React from "react";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import {
-  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
 } from "@/components/ui/dropdown-menu";
 import {
-  Loader2, Megaphone, CalendarClock, ChevronDown, AlarmClock, RotateCcw, PauseCircle, FileWarning,
+  Loader2,
+  Megaphone,
+  CalendarClock,
+  ChevronDown,
+  AlarmClock,
+  RotateCcw,
+  PauseCircle,
+  FileWarning,
 } from "lucide-react";
 import { TimePartSelect, HOURS, MINUTES, combineDayTime } from "@/components/inbox/time-select";
 import { renderTemplatePreview } from "@/lib/template-preview";
@@ -36,13 +53,36 @@ function remaining(iso: string): string {
 }
 
 export function BroadcastDialog({
-  open, onOpenChange,
-  tplErr, tpls, selTpl, onPickTemplate,
-  varMode, onVarMode, varText, onVarText,
-  recMode, onRecMode, recText, onRecText, recLabel, onRecLabel, labels,
-  schedOn, onSchedOn, schedDay, onSchedDay, schedTime, onSchedTime,
-  contactCount, sending, onSend,
-  campaigns, onCancelCampaign, onRetryCampaign, onReschedule,
+  open,
+  onOpenChange,
+  tplErr,
+  tpls,
+  selTpl,
+  onPickTemplate,
+  varMode,
+  onVarMode,
+  varText,
+  onVarText,
+  recMode,
+  onRecMode,
+  recText,
+  onRecText,
+  recLabel,
+  onRecLabel,
+  labels,
+  schedOn,
+  onSchedOn,
+  schedDay,
+  onSchedDay,
+  schedTime,
+  onSchedTime,
+  contactCount,
+  sending,
+  onSend,
+  campaigns,
+  onCancelCampaign,
+  onRetryCampaign,
+  onReschedule,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -76,21 +116,38 @@ export function BroadcastDialog({
   onReschedule: (id: string, iso: string) => void;
 }) {
   // Inline reschedule editor for one scheduled campaign (#19).
-  const [resched, setResched] = React.useState<{ id: string; day: Date | undefined; time: string } | null>(null);
+  const [resched, setResched] = React.useState<{
+    id: string;
+    day: Date | undefined;
+    time: string;
+  } | null>(null);
   // Lazy per-campaign failure report (#22).
   const [reportId, setReportId] = React.useState<string | null>(null);
-  const [report, setReport] = React.useState<{ failed: FailedRow[]; pausedReason: string } | null>(null);
+  const [report, setReport] = React.useState<{ failed: FailedRow[]; pausedReason: string } | null>(
+    null,
+  );
   const openReport = async (id: string) => {
-    if (reportId === id) { setReportId(null); return; }
+    if (reportId === id) {
+      setReportId(null);
+      return;
+    }
     setReportId(id);
     setReport(null);
     try {
       const res = await fetch(`/api/campaigns/${id}`);
       if (res.ok) setReport(await res.json());
       else toast.error("Could not load the report");
-    } catch { toast.error("Could not load the report"); }
+    } catch {
+      toast.error("Could not load the report");
+    }
   };
-  React.useEffect(() => { if (!open) { setReportId(null); setReport(null); setResched(null); } }, [open]);
+  React.useEffect(() => {
+    if (!open) {
+      setReportId(null);
+      setReport(null);
+      setResched(null);
+    }
+  }, [open]);
 
   const schedWhen = schedDay ? combineDayTime(schedDay, schedTime) : null;
   const schedValid = !schedOn || (!!schedWhen && schedWhen.getTime() > Date.now() + 30_000);
@@ -105,8 +162,8 @@ export function BroadcastDialog({
         <DialogHeader>
           <DialogTitle>📢 Broadcast</DialogTitle>
           <DialogDescription>
-            Send an approved template to many customers at once. Blocked & unsubscribed
-            contacts are excluded automatically (customers can reply STOP / START).
+            Send an approved template to many customers at once. Blocked & unsubscribed contacts are
+            excluded automatically (customers can reply STOP / START).
           </DialogDescription>
         </DialogHeader>
 
@@ -115,9 +172,9 @@ export function BroadcastDialog({
             <p className="font-medium">One-time setup needed</p>
             <p className="mt-1 text-muted-foreground">
               Add your <b>WhatsApp Business Account ID</b> as the{" "}
-              <code className="rounded bg-black/10 px-1">WABA_ID</code> env variable
-              (Vercel → Settings → Environment Variables), then redeploy. Find it in
-              the Meta dashboard → WhatsApp → API Setup.
+              <code className="rounded bg-black/10 px-1">WABA_ID</code> env variable (Vercel →
+              Settings → Environment Variables), then redeploy. Find it in the Meta dashboard →
+              WhatsApp → API Setup.
             </p>
           </div>
         ) : tplErr ? (
@@ -138,19 +195,37 @@ export function BroadcastDialog({
                     {selTpl ? (
                       <>
                         <span className="font-medium">{selTpl.name}</span>
-                        <span className="text-muted-foreground"> · {selTpl.language} · {selTpl.category.toLowerCase()}</span>
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · {selTpl.language} · {selTpl.category.toLowerCase()}
+                        </span>
                       </>
-                    ) : "Pick a template"}
+                    ) : (
+                      "Pick a template"
+                    )}
                   </span>
                   <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="max-h-64 w-(--anchor-width) min-w-[280px] overflow-y-auto">
-                  <DropdownMenuRadioGroup value={selTpl?.name || ""} onValueChange={(v) => { if (v) onPickTemplate(v); }}>
+                <DropdownMenuContent
+                  align="start"
+                  className="max-h-64 w-(--anchor-width) min-w-[280px] overflow-y-auto"
+                >
+                  <DropdownMenuRadioGroup
+                    value={selTpl?.name || ""}
+                    onValueChange={(v) => {
+                      if (v) onPickTemplate(v);
+                    }}
+                  >
                     {tpls.map((t) => (
                       <DropdownMenuRadioItem key={t.name + t.language} value={t.name}>
                         <span className="min-w-0">
                           <span className="block truncate font-medium">{t.name}</span>
-                          <span className="block text-[11px] text-muted-foreground">{t.language} · {t.category.toLowerCase()}{t.varCount > 0 ? ` · ${t.varCount} variable${t.varCount === 1 ? "" : "s"}` : ""}</span>
+                          <span className="block text-[11px] text-muted-foreground">
+                            {t.language} · {t.category.toLowerCase()}
+                            {t.varCount > 0
+                              ? ` · ${t.varCount} variable${t.varCount === 1 ? "" : "s"}`
+                              : ""}
+                          </span>
                         </span>
                       </DropdownMenuRadioItem>
                     ))}
@@ -171,42 +246,71 @@ export function BroadcastDialog({
                   <DropdownMenu>
                     <DropdownMenuTrigger className={`${selectBtn} w-[170px] shrink-0`}>
                       <span className="truncate">
-                        {varMode === "custom" ? "Custom text" : varMode === "attribute" ? "Contact attribute" : "Customer name"}
+                        {varMode === "custom"
+                          ? "Custom text"
+                          : varMode === "attribute"
+                            ? "Contact attribute"
+                            : "Customer name"}
                       </span>
                       <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="min-w-[180px]">
-                      <DropdownMenuRadioGroup value={varMode} onValueChange={(v) => { if (v) onVarMode(v as "name" | "custom" | "attribute"); }}>
+                      <DropdownMenuRadioGroup
+                        value={varMode}
+                        onValueChange={(v) => {
+                          if (v) onVarMode(v as "name" | "custom" | "attribute");
+                        }}
+                      >
                         <DropdownMenuRadioItem value="name">Customer name</DropdownMenuRadioItem>
                         <DropdownMenuRadioItem value="custom">Custom text</DropdownMenuRadioItem>
-                        <DropdownMenuRadioItem value="attribute">Contact attribute</DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="attribute">
+                          Contact attribute
+                        </DropdownMenuRadioItem>
                       </DropdownMenuRadioGroup>
                     </DropdownMenuContent>
                   </DropdownMenu>
                   {varMode === "custom" && (
-                    <Input placeholder="Value for {{1}}" value={varText} onChange={(e) => onVarText(e.target.value)} className="h-9" />
+                    <Input
+                      placeholder="Value for {{1}}"
+                      value={varText}
+                      onChange={(e) => onVarText(e.target.value)}
+                      className="h-9"
+                    />
                   )}
                   {varMode === "attribute" && (
-                    <Input placeholder="Attribute name, e.g. city" value={varText} onChange={(e) => onVarText(e.target.value)} className="h-9" />
+                    <Input
+                      placeholder="Attribute name, e.g. city"
+                      value={varText}
+                      onChange={(e) => onVarText(e.target.value)}
+                      className="h-9"
+                    />
                   )}
                 </div>
                 {varMode === "attribute" && (
                   <p className="mt-1 text-[11px] text-muted-foreground">
-                    Each contact gets their own value (set in the contact profile). Contacts without it receive “there”.
+                    Each contact gets their own value (set in the contact profile). Contacts without
+                    it receive “there”.
                   </p>
                 )}
                 {/* live variable preview (#39) — what recipients will actually read */}
                 {selTpl?.body && (
                   <div className="mt-2 rounded-lg bg-[#f0f2f5] p-2 dark:bg-[#202c33]">
-                    <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Preview</p>
+                    <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                      Preview
+                    </p>
                     <p className="text-xs text-muted-foreground">
-                      {renderTemplatePreview(
-                        selTpl.body,
-                        [varMode === "custom" ? (varText || "") : varMode === "attribute" ? `[${varText || "attribute"}]` : "Customer"],
-                      )}
+                      {renderTemplatePreview(selTpl.body, [
+                        varMode === "custom"
+                          ? varText || ""
+                          : varMode === "attribute"
+                            ? `[${varText || "attribute"}]`
+                            : "Customer",
+                      ])}
                     </p>
                     {varMode !== "custom" && (
-                      <p className="mt-1 text-[10px] text-muted-foreground/70">Illustrative — the real value differs per contact.</p>
+                      <p className="mt-1 text-[10px] text-muted-foreground/70">
+                        Illustrative — the real value differs per contact.
+                      </p>
                     )}
                   </div>
                 )}
@@ -220,7 +324,11 @@ export function BroadcastDialog({
                 <button onClick={() => onRecMode("all")} className={pill(recMode === "all")}>
                   All contacts (~{contactCount})
                 </button>
-                <button onClick={() => onRecMode("label")} className={pill(recMode === "label")} disabled={labels.length === 0}>
+                <button
+                  onClick={() => onRecMode("label")}
+                  className={pill(recMode === "label")}
+                  disabled={labels.length === 0}
+                >
                   By label
                 </button>
                 <button onClick={() => onRecMode("custom")} className={pill(recMode === "custom")}>
@@ -233,18 +341,30 @@ export function BroadcastDialog({
                     <span className="flex min-w-0 items-center gap-1.5 truncate">
                       {recLabel ? (
                         <>
-                          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: labels.find((l) => l.id === recLabel)?.color }} />
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ background: labels.find((l) => l.id === recLabel)?.color }}
+                          />
                           {labels.find((l) => l.id === recLabel)?.name ?? "Pick a label"}
                         </>
-                      ) : "Pick a label"}
+                      ) : (
+                        "Pick a label"
+                      )}
                     </span>
                     <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start" className="min-w-[220px]">
-                    <DropdownMenuRadioGroup value={recLabel} onValueChange={(v) => onRecLabel(v ?? "")}>
+                    <DropdownMenuRadioGroup
+                      value={recLabel}
+                      onValueChange={(v) => onRecLabel(v ?? "")}
+                    >
                       {labels.map((l) => (
                         <DropdownMenuRadioItem key={l.id} value={l.id}>
-                          <span className="mr-1 h-2 w-2 rounded-full" style={{ background: l.color }} /> {l.name}
+                          <span
+                            className="mr-1 h-2 w-2 rounded-full"
+                            style={{ background: l.color }}
+                          />{" "}
+                          {l.name}
                         </DropdownMenuRadioItem>
                       ))}
                     </DropdownMenuRadioGroup>
@@ -266,9 +386,14 @@ export function BroadcastDialog({
             <div>
               <p className="mb-1 text-xs font-medium text-muted-foreground">When</p>
               <div className="flex flex-wrap items-center gap-2">
-                <button onClick={() => onSchedOn(false)} className={pill(!schedOn)}>Send now</button>
+                <button onClick={() => onSchedOn(false)} className={pill(!schedOn)}>
+                  Send now
+                </button>
                 <button
-                  onClick={() => { onSchedOn(true); if (!schedDay) onSchedDay(new Date(Date.now() + 24 * 3600_000)); }}
+                  onClick={() => {
+                    onSchedOn(true);
+                    if (!schedDay) onSchedDay(new Date(Date.now() + 24 * 3600_000));
+                  }}
                   className={pill(schedOn)}
                 >
                   Schedule…
@@ -277,23 +402,50 @@ export function BroadcastDialog({
               {schedOn && (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <Popover>
-                    <PopoverTrigger render={<Button variant="outline" className="h-9 justify-start gap-2 rounded-lg font-normal" />}>
+                    <PopoverTrigger
+                      render={
+                        <Button
+                          variant="outline"
+                          className="h-9 justify-start gap-2 rounded-lg font-normal"
+                        />
+                      }
+                    >
                       <CalendarClock className="h-4 w-4 text-muted-foreground" />
                       {schedDay
-                        ? schedDay.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })
+                        ? schedDay.toLocaleDateString([], {
+                            weekday: "short",
+                            month: "short",
+                            day: "numeric",
+                          })
                         : "Pick a day"}
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar mode="single" selected={schedDay} onSelect={onSchedDay} disabled={{ before: new Date() }} autoFocus />
+                      <Calendar
+                        mode="single"
+                        selected={schedDay}
+                        onSelect={onSchedDay}
+                        disabled={{ before: new Date() }}
+                        autoFocus
+                      />
                     </PopoverContent>
                   </Popover>
                   <div className="flex items-center gap-1.5">
-                    <TimePartSelect value={schedTime.split(":")[0] || "09"} options={HOURS} onChange={(h) => onSchedTime(`${h}:${schedTime.split(":")[1] || "00"}`)} />
+                    <TimePartSelect
+                      value={schedTime.split(":")[0] || "09"}
+                      options={HOURS}
+                      onChange={(h) => onSchedTime(`${h}:${schedTime.split(":")[1] || "00"}`)}
+                    />
                     <span className="text-sm font-semibold text-muted-foreground">:</span>
-                    <TimePartSelect value={schedTime.split(":")[1] || "00"} options={MINUTES} onChange={(m) => onSchedTime(`${schedTime.split(":")[0] || "09"}:${m}`)} />
+                    <TimePartSelect
+                      value={schedTime.split(":")[1] || "00"}
+                      options={MINUTES}
+                      onChange={(m) => onSchedTime(`${schedTime.split(":")[0] || "09"}:${m}`)}
+                    />
                   </div>
                   {schedWhen && (
-                    <p className={`w-full text-[11px] font-medium ${schedValid ? "text-[#008069] dark:text-[#25d366]" : "text-red-500"}`}>
+                    <p
+                      className={`w-full text-[11px] font-medium ${schedValid ? "text-[#008069] dark:text-[#25d366]" : "text-red-500"}`}
+                    >
                       {schedValid
                         ? `Fires ${schedWhen.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} — needs the app open somewhere at that time.`
                         : "Pick a time in the future."}
@@ -306,13 +458,21 @@ export function BroadcastDialog({
             <Button
               onClick={onSend}
               disabled={
-                sending || !selTpl || !schedValid ||
+                sending ||
+                !selTpl ||
+                !schedValid ||
                 (recMode === "custom" && !recText.trim()) ||
                 (recMode === "label" && !recLabel)
               }
               className="w-full gap-2 bg-[#00a884] hover:bg-[#008f72]"
             >
-              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : schedOn ? <AlarmClock className="h-4 w-4" /> : <Megaphone className="h-4 w-4" />}
+              {sending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : schedOn ? (
+                <AlarmClock className="h-4 w-4" />
+              ) : (
+                <Megaphone className="h-4 w-4" />
+              )}
               {schedOn ? "Schedule campaign" : "Start campaign"}
             </Button>
           </div>
@@ -329,31 +489,59 @@ export function BroadcastDialog({
                     <div className="flex items-center justify-between gap-2">
                       <p className="min-w-0 flex-1 truncate text-sm font-medium">{c.name}</p>
                       {c.status === "sending" || c.status === "scheduled" ? (
-                        <button onClick={() => onCancelCampaign(c.id)} className="shrink-0 text-xs text-red-500 hover:underline">Cancel</button>
+                        <button
+                          onClick={() => onCancelCampaign(c.id)}
+                          className="shrink-0 text-xs text-red-500 hover:underline"
+                        >
+                          Cancel
+                        </button>
                       ) : (
-                        <span className="shrink-0 text-xs capitalize text-muted-foreground">{c.status}</span>
+                        <span className="shrink-0 text-xs capitalize text-muted-foreground">
+                          {c.status}
+                        </span>
                       )}
                     </div>
                     {c.status === "scheduled" ? (
                       <>
                         <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-medium text-[#008069] dark:text-[#25d366]">
                           <AlarmClock className="h-3 w-3 shrink-0" />
-                          {c.scheduledAt ? new Date(c.scheduledAt).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "soon"}
-                          {c.scheduledAt && <span className="rounded-full bg-[#00a884]/12 px-1.5 py-px">{remaining(c.scheduledAt)}</span>}
-                          <span className="text-muted-foreground">· {c.total} recipient{c.total === 1 ? "" : "s"}</span>
+                          {c.scheduledAt
+                            ? new Date(c.scheduledAt).toLocaleString([], {
+                                weekday: "short",
+                                month: "short",
+                                day: "numeric",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })
+                            : "soon"}
+                          {c.scheduledAt && (
+                            <span className="rounded-full bg-[#00a884]/12 px-1.5 py-px">
+                              {remaining(c.scheduledAt)}
+                            </span>
+                          )}
+                          <span className="text-muted-foreground">
+                            · {c.total} recipient{c.total === 1 ? "" : "s"}
+                          </span>
                         </p>
                         <div className="mt-1.5 flex items-center gap-3">
                           <button
-                            onClick={() => setResched(resched?.id === c.id ? null : {
-                              id: c.id,
-                              day: c.scheduledAt ? new Date(c.scheduledAt) : undefined,
-                              time: c.scheduledAt
-                                ? `${String(new Date(c.scheduledAt).getHours()).padStart(2, "0")}:${String(new Date(c.scheduledAt).getMinutes()).padStart(2, "0")}`
-                                : "09:00",
-                            })}
+                            onClick={() =>
+                              setResched(
+                                resched?.id === c.id
+                                  ? null
+                                  : {
+                                      id: c.id,
+                                      day: c.scheduledAt ? new Date(c.scheduledAt) : undefined,
+                                      time: c.scheduledAt
+                                        ? `${String(new Date(c.scheduledAt).getHours()).padStart(2, "0")}:${String(new Date(c.scheduledAt).getMinutes()).padStart(2, "0")}`
+                                        : "09:00",
+                                    },
+                              )
+                            }
                             className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
                           >
-                            <CalendarClock className="h-3 w-3" /> {resched?.id === c.id ? "Close" : "Change time"}
+                            <CalendarClock className="h-3 w-3" />{" "}
+                            {resched?.id === c.id ? "Close" : "Change time"}
                           </button>
                           <button
                             onClick={() => onReschedule(c.id, new Date().toISOString())}
@@ -365,10 +553,21 @@ export function BroadcastDialog({
                         {resched?.id === c.id && (
                           <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-black/3 p-2 dark:bg-white/5">
                             <Popover>
-                              <PopoverTrigger render={<Button variant="outline" className="h-8 justify-start gap-1.5 rounded-lg text-xs font-normal" />}>
+                              <PopoverTrigger
+                                render={
+                                  <Button
+                                    variant="outline"
+                                    className="h-8 justify-start gap-1.5 rounded-lg text-xs font-normal"
+                                  />
+                                }
+                              >
                                 <CalendarClock className="h-3.5 w-3.5 text-muted-foreground" />
                                 {resched.day
-                                  ? resched.day.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })
+                                  ? resched.day.toLocaleDateString([], {
+                                      weekday: "short",
+                                      month: "short",
+                                      day: "numeric",
+                                    })
                                   : "Pick a day"}
                               </PopoverTrigger>
                               <PopoverContent className="w-auto p-0" align="start">
@@ -385,20 +584,35 @@ export function BroadcastDialog({
                               <TimePartSelect
                                 value={resched.time.split(":")[0] || "09"}
                                 options={HOURS}
-                                onChange={(h) => setResched((r) => (r ? { ...r, time: `${h}:${r.time.split(":")[1] || "00"}` } : r))}
+                                onChange={(h) =>
+                                  setResched((r) =>
+                                    r ? { ...r, time: `${h}:${r.time.split(":")[1] || "00"}` } : r,
+                                  )
+                                }
                               />
                               <span className="text-xs font-semibold text-muted-foreground">:</span>
                               <TimePartSelect
                                 value={resched.time.split(":")[1] || "00"}
                                 options={MINUTES}
-                                onChange={(m) => setResched((r) => (r ? { ...r, time: `${r.time.split(":")[0] || "09"}:${m}` } : r))}
+                                onChange={(m) =>
+                                  setResched((r) =>
+                                    r ? { ...r, time: `${r.time.split(":")[0] || "09"}:${m}` } : r,
+                                  )
+                                }
                               />
                             </div>
                             <Button
-                              disabled={!resched.day || combineDayTime(resched.day, resched.time).getTime() <= Date.now() + 30_000}
+                              disabled={
+                                !resched.day ||
+                                combineDayTime(resched.day, resched.time).getTime() <=
+                                  Date.now() + 30_000
+                              }
                               onClick={() => {
                                 if (!resched.day) return;
-                                onReschedule(c.id, combineDayTime(resched.day, resched.time).toISOString());
+                                onReschedule(
+                                  c.id,
+                                  combineDayTime(resched.day, resched.time).toISOString(),
+                                );
                                 setResched(null);
                               }}
                               className="h-8 gap-1 rounded-lg bg-[#00a884] px-3 text-xs hover:bg-[#008f72]"
@@ -411,30 +625,47 @@ export function BroadcastDialog({
                     ) : (
                       <>
                         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
-                          <div className="h-full rounded-full bg-[#00a884] transition-all" style={{ width: `${c.total ? Math.round((done / c.total) * 100) : 0}%` }} />
+                          <div
+                            className="h-full rounded-full bg-[#00a884] transition-all"
+                            style={{
+                              width: `${c.total ? Math.round((done / c.total) * 100) : 0}%`,
+                            }}
+                          />
                         </div>
                         <p className="mt-1 text-[11px] text-muted-foreground">
-                          {done}/{c.total} · ✓ {c.sent + c.delivered + c.read} sent · ✓✓ {c.delivered + c.read} delivered ·{" "}
+                          {done}/{c.total} · ✓ {c.sent + c.delivered + c.read} sent · ✓✓{" "}
+                          {c.delivered + c.read} delivered ·{" "}
                           <span className="text-[#53bdeb]">✓✓ {c.read} read</span>
-                          {c.failed > 0 && <span className="text-red-500"> · ⚠ {c.failed} failed</span>}
+                          {c.failed > 0 && (
+                            <span className="text-red-500"> · ⚠ {c.failed} failed</span>
+                          )}
                         </p>
                       </>
                     )}
                     {/* paused for quality (#23) */}
                     {c.status === "paused" && (
                       <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                        <PauseCircle className="h-3 w-3" /> Paused — repeated failures. Check the report, then Resume.
+                        <PauseCircle className="h-3 w-3" /> Paused — repeated failures. Check the
+                        report, then Resume.
                       </p>
                     )}
                     {/* report + retry (#22) */}
                     {(c.failed > 0 || c.status === "paused") && (
                       <div className="mt-1.5 flex items-center gap-3">
-                        <button onClick={() => openReport(c.id)} className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground">
-                          <FileWarning className="h-3 w-3" /> {reportId === c.id ? "Hide report" : "View report"}
+                        <button
+                          onClick={() => openReport(c.id)}
+                          className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                        >
+                          <FileWarning className="h-3 w-3" />{" "}
+                          {reportId === c.id ? "Hide report" : "View report"}
                         </button>
                         {c.status !== "sending" && (
-                          <button onClick={() => onRetryCampaign(c.id)} className="flex items-center gap-1 text-[11px] font-medium text-[#008069] hover:underline dark:text-[#25d366]">
-                            <RotateCcw className="h-3 w-3" /> {c.status === "paused" ? "Resume" : "Retry failed"}
+                          <button
+                            onClick={() => onRetryCampaign(c.id)}
+                            className="flex items-center gap-1 text-[11px] font-medium text-[#008069] hover:underline dark:text-[#25d366]"
+                          >
+                            <RotateCcw className="h-3 w-3" />{" "}
+                            {c.status === "paused" ? "Resume" : "Retry failed"}
                           </button>
                         )}
                       </div>
@@ -444,12 +675,19 @@ export function BroadcastDialog({
                         {!report ? (
                           <p className="text-center text-[11px] text-muted-foreground">Loading…</p>
                         ) : report.failed.length === 0 ? (
-                          <p className="text-center text-[11px] text-muted-foreground">No failures 🎉</p>
+                          <p className="text-center text-[11px] text-muted-foreground">
+                            No failures 🎉
+                          </p>
                         ) : (
                           report.failed.map((f, i) => (
                             <p key={i} className="flex items-baseline gap-2 text-[11px]">
                               <span className="shrink-0 font-medium tabular-nums">+{f.phone}</span>
-                              <span className="min-w-0 flex-1 truncate text-muted-foreground" title={f.error}>{f.error}</span>
+                              <span
+                                className="min-w-0 flex-1 truncate text-muted-foreground"
+                                title={f.error}
+                              >
+                                {f.error}
+                              </span>
                             </p>
                           ))
                         )}

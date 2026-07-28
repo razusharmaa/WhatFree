@@ -63,7 +63,9 @@ export async function destroyImage(publicId: string): Promise<void> {
   try {
     const cld = await getCloudinary();
     await cld.uploader.destroy(publicId, { resource_type: "image" });
-  } catch { /* best-effort — never block the DB delete */ }
+  } catch {
+    /* best-effort — never block the DB delete */
+  }
 }
 
 export { cloudinary };

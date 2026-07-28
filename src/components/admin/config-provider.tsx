@@ -31,7 +31,13 @@ export function useConfig(): Ctx {
   return c;
 }
 
-export function ConfigProvider({ enabled = true, children }: { enabled?: boolean; children: React.ReactNode }) {
+export function ConfigProvider({
+  enabled = true,
+  children,
+}: {
+  enabled?: boolean;
+  children: React.ReactNode;
+}) {
   const [masked, setMasked] = React.useState<Masked | null>(enabled ? null : {});
   const [edits, setEdits] = React.useState<Record<string, string>>({});
   const [savingKey, setSavingKey] = React.useState("");
@@ -45,11 +51,19 @@ export function ConfigProvider({ enabled = true, children }: { enabled?: boolean
       .catch(() => toast.error("Could not load settings"));
   }, [enabled]);
 
-  const isSet = (k: string) => masked?.[k] === true || (typeof masked?.[k] === "string" && masked?.[k] !== "");
-  const displayVal = (k: string, secret?: boolean) => (k in edits ? edits[k] : secret ? "" : ((masked?.[k] as string) || ""));
-  const hasEdits = (keys: string[]) => keys.some((k) => k in edits && edits[k] !== (masked?.[k] ?? ""));
+  const isSet = (k: string) =>
+    masked?.[k] === true || (typeof masked?.[k] === "string" && masked?.[k] !== "");
+  const displayVal = (k: string, secret?: boolean) =>
+    k in edits ? edits[k] : secret ? "" : (masked?.[k] as string) || "";
+  const hasEdits = (keys: string[]) =>
+    keys.some((k) => k in edits && edits[k] !== (masked?.[k] ?? ""));
   const setEdit = (k: string, v: string) => setEdits((e) => ({ ...e, [k]: v }));
-  const clearEdit = (k: string) => setEdits((e) => { const n = { ...e }; delete n[k]; return n; });
+  const clearEdit = (k: string) =>
+    setEdits((e) => {
+      const n = { ...e };
+      delete n[k];
+      return n;
+    });
 
   const refresh = async () => {
     const d = await (await fetch("/api/admin-settings")).json().catch(() => ({}));
@@ -112,7 +126,16 @@ export function ConfigProvider({ enabled = true, children }: { enabled?: boolean
 
   const value: Ctx = {
     ready: masked !== null,
-    isSet, displayVal, hasEdits, setEdit, clearEdit, saveKeys, runTest, genVapid, savingKey, testing,
+    isSet,
+    displayVal,
+    hasEdits,
+    setEdit,
+    clearEdit,
+    saveKeys,
+    runTest,
+    genVapid,
+    savingKey,
+    testing,
   };
   return <ConfigCtx.Provider value={value}>{children}</ConfigCtx.Provider>;
 }

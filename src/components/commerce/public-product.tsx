@@ -36,9 +36,14 @@ export type PublicProduct = {
   variants: PublicVariant[];
 };
 
-const money = (p: number, c: string) => `${c} ${p.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+const money = (p: number, c: string) =>
+  `${c} ${p.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
-export function PublicProductView({ product, businessNumber, appName }: {
+export function PublicProductView({
+  product,
+  businessNumber,
+  appName,
+}: {
   product: PublicProduct;
   businessNumber: string;
   appName: string;
@@ -56,9 +61,11 @@ export function PublicProductView({ product, businessNumber, appName }: {
 
   const variant = React.useMemo(() => {
     if (!hasOptions) return null;
-    return product.variants.find((v) =>
-      product.options.every((o) => v.options[o.name] === picked[o.name]),
-    ) || null;
+    return (
+      product.variants.find((v) =>
+        product.options.every((o) => v.options[o.name] === picked[o.name]),
+      ) || null
+    );
   }, [hasOptions, picked, product.options, product.variants]);
 
   /** Is this option value reachable at all (any variant with it in stock)? */
@@ -69,7 +76,9 @@ export function PublicProductView({ product, businessNumber, appName }: {
   const sellable = variant ? variant.inStock : product.inStock;
   const lowStock = variant ? variant.lowStock : product.lowStock;
   const discounted = product.compareAtPrice > price;
-  const off = discounted ? Math.round(((product.compareAtPrice - price) / product.compareAtPrice) * 100) : 0;
+  const off = discounted
+    ? Math.round(((product.compareAtPrice - price) / product.compareAtPrice) * 100)
+    : 0;
 
   const waText = [
     `Hi! I'd like to order *${product.name}*${variant ? ` (${variant.label})` : ""}`,
@@ -96,7 +105,11 @@ export function PublicProductView({ product, businessNumber, appName }: {
     <div className="min-h-dvh bg-[#f0f2f5] pb-28 dark:bg-[#0b141a]">
       <header className="flex items-center gap-2 bg-[#008069] px-4 py-3 text-white dark:bg-[#202c33]">
         <h1 className="min-w-0 flex-1 truncate font-semibold">{appName}</h1>
-        <button onClick={share} aria-label="Share this product" className="shrink-0 rounded-full p-2 transition hover:bg-white/15">
+        <button
+          onClick={share}
+          aria-label="Share this product"
+          className="shrink-0 rounded-full p-2 transition hover:bg-white/15"
+        >
           {copied ? <Check className="h-5 w-5" /> : <Share2 className="h-5 w-5" />}
         </button>
       </header>
@@ -141,7 +154,10 @@ export function PublicProductView({ product, businessNumber, appName }: {
                 </button>
                 <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5">
                   {images.map((_, i) => (
-                    <span key={i} className={`h-1.5 rounded-full transition-all ${i === imgIdx ? "w-4 bg-white" : "w-1.5 bg-white/60"}`} />
+                    <span
+                      key={i}
+                      className={`h-1.5 rounded-full transition-all ${i === imgIdx ? "w-4 bg-white" : "w-1.5 bg-white/60"}`}
+                    />
                   ))}
                 </div>
               </>
@@ -158,13 +174,19 @@ export function PublicProductView({ product, businessNumber, appName }: {
             <h2 className="text-xl font-semibold tracking-tight md:text-2xl">{product.name}</h2>
 
             <div className="mt-2 flex flex-wrap items-baseline gap-2">
-              <span className="text-2xl font-bold text-[#008069] dark:text-[#25d366]">{money(price, product.currency)}</span>
+              <span className="text-2xl font-bold text-[#008069] dark:text-[#25d366]">
+                {money(price, product.currency)}
+              </span>
               {discounted && (
-                <span className="text-sm text-muted-foreground line-through">{money(product.compareAtPrice, product.currency)}</span>
+                <span className="text-sm text-muted-foreground line-through">
+                  {money(product.compareAtPrice, product.currency)}
+                </span>
               )}
             </div>
             {sellable && lowStock && (
-              <p className="mt-1 text-[12px] font-medium text-amber-600 dark:text-amber-500">Only a few left in stock</p>
+              <p className="mt-1 text-[12px] font-medium text-amber-600 dark:text-amber-500">
+                Only a few left in stock
+              </p>
             )}
 
             {product.description && (
@@ -177,33 +199,36 @@ export function PublicProductView({ product, businessNumber, appName }: {
             )}
 
             {/* option pickers */}
-            {hasOptions && product.options.map((o) => (
-              <div key={o.name} className="mt-4">
-                <p className="mb-1.5 text-[13px] font-medium">
-                  {o.name}
-                  {picked[o.name] && <span className="ml-1 text-muted-foreground">· {picked[o.name]}</span>}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {o.values.map((v) => {
-                    const on = picked[o.name] === v;
-                    const available = valueSellable(o.name, v);
-                    return (
-                      <button
-                        key={v}
-                        onClick={() => setPicked((p) => ({ ...p, [o.name]: v }))}
-                        className={`rounded-xl border px-3.5 py-2 text-sm transition ${
-                          on
-                            ? "border-[#00a884] bg-[#00a884]/10 font-medium text-[#008069] dark:text-[#25d366]"
-                            : "border-black/10 hover:border-[#00a884]/50 dark:border-[#222d34]"
-                        } ${available ? "" : "opacity-45 line-through"}`}
-                      >
-                        {v}
-                      </button>
-                    );
-                  })}
+            {hasOptions &&
+              product.options.map((o) => (
+                <div key={o.name} className="mt-4">
+                  <p className="mb-1.5 text-[13px] font-medium">
+                    {o.name}
+                    {picked[o.name] && (
+                      <span className="ml-1 text-muted-foreground">· {picked[o.name]}</span>
+                    )}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {o.values.map((v) => {
+                      const on = picked[o.name] === v;
+                      const available = valueSellable(o.name, v);
+                      return (
+                        <button
+                          key={v}
+                          onClick={() => setPicked((p) => ({ ...p, [o.name]: v }))}
+                          className={`rounded-xl border px-3.5 py-2 text-sm transition ${
+                            on
+                              ? "border-[#00a884] bg-[#00a884]/10 font-medium text-[#008069] dark:text-[#25d366]"
+                              : "border-black/10 hover:border-[#00a884]/50 dark:border-[#222d34]"
+                          } ${available ? "" : "opacity-45 line-through"}`}
+                        >
+                          {v}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
 
             {hasOptions && !variant && (
               <p className="mt-3 text-[13px] text-amber-600 dark:text-amber-500">
@@ -217,9 +242,13 @@ export function PublicProductView({ product, businessNumber, appName }: {
               target="_blank"
               rel="noopener noreferrer"
               aria-disabled={!sellable}
-              onClick={(e) => { if (!sellable) e.preventDefault(); }}
+              onClick={(e) => {
+                if (!sellable) e.preventDefault();
+              }}
               className={`mt-5 hidden w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 font-semibold text-white transition md:inline-flex ${
-                sellable ? "bg-[#00a884] hover:bg-[#008f72]" : "pointer-events-none bg-muted-foreground/40"
+                sellable
+                  ? "bg-[#00a884] hover:bg-[#008f72]"
+                  : "pointer-events-none bg-muted-foreground/40"
               }`}
             >
               <ShoppingCart className="h-5 w-5" />
@@ -237,16 +266,24 @@ export function PublicProductView({ product, businessNumber, appName }: {
       <div className="fixed inset-x-0 bottom-0 border-t border-black/6 bg-white/95 p-3 backdrop-blur md:hidden dark:border-[#222d34] dark:bg-[#111b21]/95">
         <div className="mx-auto flex max-w-3xl items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[12px] text-muted-foreground">{variant ? variant.label : product.name}</p>
-            <p className="text-base font-bold text-[#008069] dark:text-[#25d366]">{money(price, product.currency)}</p>
+            <p className="truncate text-[12px] text-muted-foreground">
+              {variant ? variant.label : product.name}
+            </p>
+            <p className="text-base font-bold text-[#008069] dark:text-[#25d366]">
+              {money(price, product.currency)}
+            </p>
           </div>
           <a
             href={waLink}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={(e) => { if (!sellable) e.preventDefault(); }}
+            onClick={(e) => {
+              if (!sellable) e.preventDefault();
+            }}
             className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-5 py-3 font-semibold text-white transition ${
-              sellable ? "bg-[#00a884] active:scale-[0.98]" : "pointer-events-none bg-muted-foreground/40"
+              sellable
+                ? "bg-[#00a884] active:scale-[0.98]"
+                : "pointer-events-none bg-muted-foreground/40"
             }`}
           >
             <ShoppingCart className="h-5 w-5" />

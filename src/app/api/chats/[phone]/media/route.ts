@@ -19,14 +19,30 @@ export async function GET(req: Request, ctx: { params: Promise<{ phone: string }
   const db = await getDb();
 
   if (tab === "media") {
-    const filter: Record<string, unknown> = { phone, type: "image", ...(before ? { createdAt: { $lt: before } } : {}) };
+    const filter: Record<string, unknown> = {
+      phone,
+      type: "image",
+      ...(before ? { createdAt: { $lt: before } } : {}),
+    };
     const [docs, total] = await Promise.all([
-      db.collection("wachats").find(filter).sort({ createdAt: -1 }).limit(PAGE)
-        .project({ imageUrl: 1, mediaId: 1, text: 1, createdAt: 1 }).toArray(),
-      before ? Promise.resolve(null) : db.collection("wachats").countDocuments({ phone, type: "image" }),
+      db
+        .collection("wachats")
+        .find(filter)
+        .sort({ createdAt: -1 })
+        .limit(PAGE)
+        .project({ imageUrl: 1, mediaId: 1, text: 1, createdAt: 1 })
+        .toArray(),
+      before
+        ? Promise.resolve(null)
+        : db.collection("wachats").countDocuments({ phone, type: "image" }),
     ]);
     const items = docs
-      .map((i) => ({ id: String(i._id), src: i.imageUrl || (i.mediaId ? `/api/media/${i.mediaId}` : ""), caption: i.text || "", createdAt: i.createdAt as string }))
+      .map((i) => ({
+        id: String(i._id),
+        src: i.imageUrl || (i.mediaId ? `/api/media/${i.mediaId}` : ""),
+        caption: i.text || "",
+        createdAt: i.createdAt as string,
+      }))
       .filter((i) => i.src);
     return NextResponse.json({
       items,
@@ -38,13 +54,24 @@ export async function GET(req: Request, ctx: { params: Promise<{ phone: string }
 
   // links tab: page over link-carrying messages; one message can hold several URLs
   const filter: Record<string, unknown> = {
-    phone, text: { $regex: "https?://" }, type: { $ne: "note" },
+    phone,
+    text: { $regex: "https?://" },
+    type: { $ne: "note" },
     ...(before ? { createdAt: { $lt: before } } : {}),
   };
   const [msgs, total] = await Promise.all([
-    db.collection("wachats").find(filter).sort({ createdAt: -1 }).limit(PAGE)
-      .project({ text: 1, createdAt: 1 }).toArray(),
-    before ? Promise.resolve(null) : db.collection("wachats").countDocuments({ phone, text: { $regex: "https?://" }, type: { $ne: "note" } }),
+    db
+      .collection("wachats")
+      .find(filter)
+      .sort({ createdAt: -1 })
+      .limit(PAGE)
+      .project({ text: 1, createdAt: 1 })
+      .toArray(),
+    before
+      ? Promise.resolve(null)
+      : db
+          .collection("wachats")
+          .countDocuments({ phone, text: { $regex: "https?://" }, type: { $ne: "note" } }),
   ]);
   const items: { id: string; url: string; createdAt: string }[] = [];
   for (const m of msgs) {

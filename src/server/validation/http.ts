@@ -69,10 +69,7 @@ export async function parseBody<S extends z.ZodType>(
 }
 
 /** Same, for query strings. Every value arrives as a string — coerce in the schema. */
-export function parseQuery<S extends z.ZodType>(
-  req: Request,
-  schema: S,
-): Parsed<z.infer<S>> {
+export function parseQuery<S extends z.ZodType>(req: Request, schema: S): Parsed<z.infer<S>> {
   const sp = new URL(req.url).searchParams;
   const raw: Record<string, string> = {};
   for (const [k, v] of sp.entries()) raw[k] = v;
@@ -106,7 +103,12 @@ export const zText = (max: number) => z.string().trim().max(max);
 
 /** Optional text that treats "" as absent. */
 export const zOptionalText = (max: number) =>
-  z.string().trim().max(max).optional().transform((v) => v || undefined);
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .transform((v) => v || undefined);
 
 /**
  * An http(s) URL.

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import withBundleAnalyzer from "@next/bundle-analyzer";
 
 // Defense-in-depth response headers applied to every route.
 // CSP is intentionally pragmatic: Next.js injects inline bootstrap scripts, so
@@ -33,6 +34,12 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  // pino loads its transport worker at runtime; leaving it unbundled avoids a
+  // "worker thread not found" failure in the server build.
+  serverExternalPackages: ["pino", "pino-pretty"],
 };
 
-export default nextConfig;
+// `npm run analyze` opens a treemap of what is actually in each bundle — the
+// only reliable way to catch a heavy import sneaking into a client component.
+// Off unless ANALYZE=true, so normal builds are unaffected.
+export default withBundleAnalyzer({ enabled: process.env.ANALYZE === "true" })(nextConfig);

@@ -2,14 +2,28 @@
 
 // Per-inbox settings dialogs: the WhatsApp-Business-style greeting/away automations,
 // and the read-only last-7-days performance summary.
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import type { Biz, Stats } from "@/components/inbox/types";
 
 /** Greeting + away-message automation editor. */
-export function BusinessToolsDialog({ open, onOpenChange, biz, onChange, saving, onSave }: {
+export function BusinessToolsDialog({
+  open,
+  onOpenChange,
+  biz,
+  onChange,
+  saving,
+  onSave,
+}: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   biz: Biz | null;
@@ -31,7 +45,12 @@ export function BusinessToolsDialog({ open, onOpenChange, biz, onChange, saving,
             <div className="rounded-xl border p-3 dark:border-[#222d34]">
               <label className="flex cursor-pointer items-center justify-between gap-2">
                 <span className="font-medium">👋 Greeting message</span>
-                <input type="checkbox" checked={biz.greetingOn} onChange={(e) => onChange({ ...biz, greetingOn: e.target.checked })} className="h-5 w-5 accent-[#00a884]" />
+                <input
+                  type="checkbox"
+                  checked={biz.greetingOn}
+                  onChange={(e) => onChange({ ...biz, greetingOn: e.target.checked })}
+                  className="h-5 w-5 accent-[#00a884]"
+                />
               </label>
               <p className="mb-2 mt-0.5 text-xs text-muted-foreground">
                 Sent automatically the first time a new customer messages you.
@@ -45,7 +64,8 @@ export function BusinessToolsDialog({ open, onOpenChange, biz, onChange, saving,
               />
               {/* optional quick-reply buttons (#26) — the greeting becomes a tappable menu */}
               <p className="mb-1 mt-2 text-xs text-muted-foreground">
-                Quick-reply buttons (optional, max 3 · pair them with keyword rules in Admin → Automation)
+                Quick-reply buttons (optional, max 3 · pair them with keyword rules in Admin →
+                Automation)
               </p>
               <div className="flex gap-1.5">
                 {[0, 1, 2].map((i) => (
@@ -68,20 +88,44 @@ export function BusinessToolsDialog({ open, onOpenChange, biz, onChange, saving,
             <div className="rounded-xl border p-3 dark:border-[#222d34]">
               <label className="flex cursor-pointer items-center justify-between gap-2">
                 <span className="font-medium">🌙 Away message</span>
-                <input type="checkbox" checked={biz.awayOn} onChange={(e) => onChange({ ...biz, awayOn: e.target.checked })} className="h-5 w-5 accent-[#00a884]" />
+                <input
+                  type="checkbox"
+                  checked={biz.awayOn}
+                  onChange={(e) => onChange({ ...biz, awayOn: e.target.checked })}
+                  className="h-5 w-5 accent-[#00a884]"
+                />
               </label>
               <p className="mb-2 mt-0.5 text-xs text-muted-foreground">
-                Sent outside these hours when the AI is OFF for a chat — max once per 12h per customer.
+                Sent outside these hours when the AI is OFF for a chat — max once per 12h per
+                customer.
               </p>
               <div className="mb-2 flex items-center gap-2 text-sm">
                 Timezone
-                <Input value={biz.timezone || ""} onChange={(e) => onChange({ ...biz, timezone: e.target.value })} disabled={!biz.awayOn} placeholder="UTC" className="w-52" />
+                <Input
+                  value={biz.timezone || ""}
+                  onChange={(e) => onChange({ ...biz, timezone: e.target.value })}
+                  disabled={!biz.awayOn}
+                  placeholder="UTC"
+                  className="w-52"
+                />
               </div>
               <div className="mb-2 flex items-center gap-2 text-sm">
                 Away from
-                <Input type="time" value={biz.awayStart} onChange={(e) => onChange({ ...biz, awayStart: e.target.value })} disabled={!biz.awayOn} className="w-28" />
+                <Input
+                  type="time"
+                  value={biz.awayStart}
+                  onChange={(e) => onChange({ ...biz, awayStart: e.target.value })}
+                  disabled={!biz.awayOn}
+                  className="w-28"
+                />
                 to
-                <Input type="time" value={biz.awayEnd} onChange={(e) => onChange({ ...biz, awayEnd: e.target.value })} disabled={!biz.awayOn} className="w-28" />
+                <Input
+                  type="time"
+                  value={biz.awayEnd}
+                  onChange={(e) => onChange({ ...biz, awayEnd: e.target.value })}
+                  disabled={!biz.awayOn}
+                  className="w-28"
+                />
               </div>
               <textarea
                 value={biz.awayText}
@@ -109,8 +153,14 @@ export function BusinessToolsDialog({ open, onOpenChange, biz, onChange, saving,
           </div>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={onSave} disabled={!biz || saving} className="gap-1.5 bg-[#00a884] hover:bg-[#008f72]">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            onClick={onSave}
+            disabled={!biz || saving}
+            className="gap-1.5 bg-[#00a884] hover:bg-[#008f72]"
+          >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save
           </Button>
         </DialogFooter>
@@ -120,7 +170,11 @@ export function BusinessToolsDialog({ open, onOpenChange, biz, onChange, saving,
 }
 
 /** Read-only 7-day metrics with a simple per-day bar chart. */
-export function StatsDialog({ open, onOpenChange, stats }: {
+export function StatsDialog({
+  open,
+  onOpenChange,
+  stats,
+}: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   stats: Stats | null;
@@ -155,9 +209,16 @@ export function StatsDialog({ open, onOpenChange, stats }: {
                   {stats.perDay.map((d) => {
                     const max = Math.max(...stats.perDay.map((x) => x.messages));
                     return (
-                      <div key={d.day} className="flex min-w-0 flex-1 flex-col items-center gap-0.5" title={`${d.day}: ${d.messages}`}>
+                      <div
+                        key={d.day}
+                        className="flex min-w-0 flex-1 flex-col items-center gap-0.5"
+                        title={`${d.day}: ${d.messages}`}
+                      >
                         <span className="text-[9px] text-muted-foreground">{d.messages}</span>
-                        <div className="w-full rounded-t bg-[#00a884]" style={{ height: `${Math.max(4, (d.messages / max) * 72)}px` }} />
+                        <div
+                          className="w-full rounded-t bg-[#00a884]"
+                          style={{ height: `${Math.max(4, (d.messages / max) * 72)}px` }}
+                        />
                         <span className="text-[9px] text-muted-foreground">{d.day.slice(8)}</span>
                       </div>
                     );

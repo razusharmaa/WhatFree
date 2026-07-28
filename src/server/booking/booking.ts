@@ -124,7 +124,8 @@ const MAX_SERVICES = 20;
 function normalizeHours(raw: unknown): DayHours[] {
   const list = Array.isArray(raw) ? raw : [];
   return DEFAULT_HOURS.map((fallback) => {
-    const found = list.find((h) => Number((h as DayHours)?.day) === fallback.day) as DayHours | undefined;
+    const found = list.find((h) => Number((h as DayHours)?.day) === fallback.day) as
+      DayHours | undefined;
     if (!found) return { ...fallback };
     const open = parseHhMm(found.open) !== null ? found.open : fallback.open;
     const close = parseHhMm(found.close) !== null ? found.close : fallback.close;
@@ -164,9 +165,15 @@ function normalizeServices(raw: unknown): BookingService[] {
   const used = new Set<string>();
   for (const s of raw.slice(0, MAX_SERVICES)) {
     const rec = (s || {}) as Partial<BookingService>;
-    const name = String(rec.name ?? "").trim().slice(0, 60);
+    const name = String(rec.name ?? "")
+      .trim()
+      .slice(0, 60);
     if (!name) continue;
-    let id = String(rec.id ?? "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24);
+    let id = String(rec.id ?? "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, "")
+      .slice(0, 24);
     if (!id) id = `s${out.length + 1}`;
     while (used.has(id)) id = `${id}_${out.length + 1}`;
     used.add(id);
@@ -176,15 +183,20 @@ function normalizeServices(raw: unknown): BookingService[] {
     out.push({
       id,
       name,
-      durationMin: Number.isFinite(duration) && duration > 0 ? Math.min(Math.round(duration), 8 * 60) : 30,
+      durationMin:
+        Number.isFinite(duration) && duration > 0 ? Math.min(Math.round(duration), 8 * 60) : 30,
       price: Number.isFinite(price) && price >= 0 ? Math.round(price * 100) / 100 : 0,
       maxPerDay: Number.isFinite(cap) && cap > 0 ? Math.min(Math.round(cap), 200) : 0,
       active: rec.active !== false,
       useCustomHours: rec.useCustomHours === true,
       hours: normalizeHours(rec.hours),
       rules: normalizeRules(rec.rules),
-      followUpFormId: String(rec.followUpFormId || "").trim().slice(0, 40),
-      confirmation: String(rec.confirmation || "").trim().slice(0, 600),
+      followUpFormId: String(rec.followUpFormId || "")
+        .trim()
+        .slice(0, 40),
+      confirmation: String(rec.confirmation || "")
+        .trim()
+        .slice(0, 600),
     });
   }
   return out;
@@ -198,9 +210,12 @@ function docToConfig(d: Record<string, unknown> | null): BookingConfig {
   };
   return {
     active: d.active === true,
-    trigger: String(d.trigger || DEFAULT_BOOKING.trigger).toLowerCase().slice(0, 40),
+    trigger: String(d.trigger || DEFAULT_BOOKING.trigger)
+      .toLowerCase()
+      .slice(0, 40),
     matchMode: (["contains", "exact", "starts"] as const).includes(d.matchMode as never)
-      ? (d.matchMode as BookingConfig["matchMode"]) : "contains",
+      ? (d.matchMode as BookingConfig["matchMode"])
+      : "contains",
     intro: String(d.intro ?? DEFAULT_BOOKING.intro).slice(0, 600),
     confirmation: String(d.confirmation ?? DEFAULT_BOOKING.confirmation).slice(0, 600),
     services: normalizeServices(d.services),
@@ -212,13 +227,19 @@ function docToConfig(d: Record<string, unknown> | null): BookingConfig {
     bufferMin: num(d.bufferMin, 0, 0, 240),
     capacity: num(d.capacity, 1, 1, 50),
     maxPerDay: num(d.maxPerDay, 0, 0, 500),
-    blackoutDates: [...new Set(
-      (Array.isArray(d.blackoutDates) ? d.blackoutDates : [])
-        .map((s) => String(s || "").trim())
-        .filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s)),
-    )].sort().slice(0, 200),
+    blackoutDates: [
+      ...new Set(
+        (Array.isArray(d.blackoutDates) ? d.blackoutDates : [])
+          .map((s) => String(s || "").trim())
+          .filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s)),
+      ),
+    ]
+      .sort()
+      .slice(0, 200),
     currency: String(d.currency || "Rs.").slice(0, 8),
-    followUpFormId: String(d.followUpFormId || "").trim().slice(0, 40),
+    followUpFormId: String(d.followUpFormId || "")
+      .trim()
+      .slice(0, 40),
   };
 }
 
@@ -235,11 +256,13 @@ export async function saveBooking(input: Partial<BookingConfig>): Promise<Bookin
   const current = await getBooking();
   const merged = docToConfig({ ...current, ...input } as Record<string, unknown>);
   const db = await getDb();
-  await db.collection("wa_config").updateOne(
-    { _id: "booking" as never },
-    { $set: { ...merged, updatedAt: new Date().toISOString() } },
-    { upsert: true },
-  );
+  await db
+    .collection("wa_config")
+    .updateOne(
+      { _id: "booking" as never },
+      { $set: { ...merged, updatedAt: new Date().toISOString() } },
+      { upsert: true },
+    );
   return merged;
 }
 
@@ -265,12 +288,15 @@ export function resolveForService(cfg: BookingConfig, service: BookingService): 
 
 /** Does this message start the booking flow? */
 export function matchesBookingTrigger(text: string, cfg: BookingConfig): boolean {
-  if (!cfg.active || !cfg.trigger || cfg.services.filter((s) => s.active).length === 0) return false;
+  if (!cfg.active || !cfg.trigger || cfg.services.filter((s) => s.active).length === 0)
+    return false;
   const t = text.trim().toLowerCase();
   if (!t) return false;
-  return cfg.matchMode === "exact" ? t === cfg.trigger
-    : cfg.matchMode === "starts" ? t.startsWith(cfg.trigger)
-    : t.includes(cfg.trigger);
+  return cfg.matchMode === "exact"
+    ? t === cfg.trigger
+    : cfg.matchMode === "starts"
+      ? t.startsWith(cfg.trigger)
+      : t.includes(cfg.trigger);
 }
 
 // ---- slots ----------------------------------------------------------------
@@ -281,12 +307,22 @@ type DayCount = { total: number; byService: Record<string, number> };
  * Booked appointments per LOCAL day, so daily caps ("max 8 a day", "max 3
  * haircuts a day") can be enforced. Keyed by "YYYY-MM-DD" in the business zone.
  */
-async function bookedPerDay(fromMs: number, toMs: number, tz: string): Promise<Map<string, DayCount>> {
+async function bookedPerDay(
+  fromMs: number,
+  toMs: number,
+  tz: string,
+): Promise<Map<string, DayCount>> {
   const db = await getDb();
-  const rows = await db.collection("wa_appointments").find({
-    status: "booked",
-    startsAt: { $gte: new Date(fromMs).toISOString(), $lte: new Date(toMs).toISOString() },
-  }, { projection: { startsAt: 1, serviceId: 1 } }).toArray();
+  const rows = await db
+    .collection("wa_appointments")
+    .find(
+      {
+        status: "booked",
+        startsAt: { $gte: new Date(fromMs).toISOString(), $lte: new Date(toMs).toISOString() },
+      },
+      { projection: { startsAt: 1, serviceId: 1 } },
+    )
+    .toArray();
 
   const map = new Map<string, DayCount>();
   for (const r of rows) {
@@ -301,21 +337,29 @@ async function bookedPerDay(fromMs: number, toMs: number, tz: string): Promise<M
 }
 
 /** Has this local day already hit either daily cap? */
-function dayIsFull(counts: DayCount | undefined, cfg: BookingConfig, service: BookingService): boolean {
+function dayIsFull(
+  counts: DayCount | undefined,
+  cfg: BookingConfig,
+  service: BookingService,
+): boolean {
   if (!counts) return false;
   if (cfg.maxPerDay > 0 && counts.total >= cfg.maxPerDay) return true;
-  if (service.maxPerDay > 0 && (counts.byService[service.id] || 0) >= service.maxPerDay) return true;
+  if (service.maxPerDay > 0 && (counts.byService[service.id] || 0) >= service.maxPerDay)
+    return true;
   return false;
 }
 
 /** Appointments that could overlap the window, as [start, end) ms pairs. */
 async function busyRanges(fromMs: number, toMs: number): Promise<[number, number][]> {
   const db = await getDb();
-  const rows = await db.collection("wa_appointments").find({
-    status: "booked",
-    startsAt: { $lt: new Date(toMs).toISOString() },
-    endsAt: { $gt: new Date(fromMs).toISOString() },
-  }).toArray();
+  const rows = await db
+    .collection("wa_appointments")
+    .find({
+      status: "booked",
+      startsAt: { $lt: new Date(toMs).toISOString() },
+      endsAt: { $gt: new Date(fromMs).toISOString() },
+    })
+    .toArray();
   return rows.map((r) => [
     new Date(r.startsAt as string).getTime(),
     new Date(r.endsAt as string).getTime(),
@@ -377,7 +421,9 @@ async function scanSlots(
       if (start < earliest || start > horizonEnd) continue;
       // Capacity = how many bookings may share the time (chairs, staff). The
       // buffer widens each existing booking so back-to-backs keep a gap.
-      const overlapping = busy.filter(([bs, be]) => start < be + buffer && end + buffer > bs).length;
+      const overlapping = busy.filter(
+        ([bs, be]) => start < be + buffer && end + buffer > bs,
+      ).length;
       if (overlapping >= rules.capacity) continue;
       found.push(start);
       total++;
@@ -391,7 +437,10 @@ async function scanSlots(
 
 /** Days that have at least one free time, soonest first. */
 export async function availableDays(
-  cfg: BookingConfig, service: BookingService, limit = 10, now = Date.now(),
+  cfg: BookingConfig,
+  service: BookingService,
+  limit = 10,
+  now = Date.now(),
 ): Promise<{ date: string; count: number; firstMs: number }[]> {
   const byDay = await scanSlots(cfg, service, now, { maxDays: limit });
   return [...byDay.entries()]
@@ -401,7 +450,11 @@ export async function availableDays(
 
 /** Free times on one local day ("YYYY-MM-DD"). */
 export async function slotsOnDay(
-  cfg: BookingConfig, service: BookingService, date: string, limit = 10, now = Date.now(),
+  cfg: BookingConfig,
+  service: BookingService,
+  date: string,
+  limit = 10,
+  now = Date.now(),
 ): Promise<number[]> {
   const byDay = await scanSlots(cfg, service, now, { onlyDate: date, perDay: limit });
   return byDay.get(date) || [];
@@ -444,7 +497,9 @@ export async function availableSlots(
       if (start < earliest || start > horizonEnd) continue;
       // Capacity = how many bookings may share the time (chairs, staff). The
       // buffer widens each existing booking so back-to-backs keep a gap.
-      const overlapping = busy.filter(([bs, be]) => start < be + buffer && end + buffer > bs).length;
+      const overlapping = busy.filter(
+        ([bs, be]) => start < be + buffer && end + buffer > bs,
+      ).length;
       if (overlapping >= rules.capacity) continue;
       out.push(start);
       if (out.length >= limit) break;
@@ -458,10 +513,15 @@ export async function availableSlots(
  * Pass the service so its own buffer/capacity overrides apply.
  */
 export async function isSlotFree(
-  startMs: number, durationMin: number, cfg?: BookingConfig, service?: BookingService,
+  startMs: number,
+  durationMin: number,
+  cfg?: BookingConfig,
+  service?: BookingService,
 ): Promise<boolean> {
   const c = cfg || (await getBooking());
-  const rules = service ? resolveForService(c, service) : { bufferMin: c.bufferMin, capacity: c.capacity };
+  const rules = service
+    ? resolveForService(c, service)
+    : { bufferMin: c.bufferMin, capacity: c.capacity };
   const buffer = rules.bufferMin * 60_000;
   const end = startMs + durationMin * 60_000;
   const busy = await busyRanges(startMs - buffer, end + buffer);
@@ -481,7 +541,8 @@ function docToAppointment(d: Record<string, unknown>): Appointment {
     endsAt: (d.endsAt as string) || "",
     durationMin: typeof d.durationMin === "number" ? d.durationMin : 0,
     status: (["booked", "cancelled", "completed"] as const).includes(d.status as never)
-      ? (d.status as Appointment["status"]) : "booked",
+      ? (d.status as Appointment["status"])
+      : "booked",
     reminderSent: d.reminderSent === true,
     createdAt: (d.createdAt as string) || "",
   };
@@ -492,7 +553,10 @@ function docToAppointment(d: Record<string, unknown>): Appointment {
  * last slot can't both win.
  */
 export async function createAppointment(
-  phone: string, service: BookingService, startMs: number, cfg?: BookingConfig,
+  phone: string,
+  service: BookingService,
+  startMs: number,
+  cfg?: BookingConfig,
 ): Promise<string | Appointment> {
   if (!Number.isFinite(startMs)) return "That time is no longer available";
   const conf = cfg || (await getBooking());
@@ -515,7 +579,9 @@ export async function createAppointment(
  * i.e. an agent booking manually and knowingly overriding a clash.
  */
 export async function createAppointmentDirect(
-  phone: string, service: BookingService, startMs: number,
+  phone: string,
+  service: BookingService,
+  startMs: number,
 ): Promise<string | Appointment> {
   if (!Number.isFinite(startMs)) return "Invalid time";
   const db = await getDb();
@@ -542,21 +608,28 @@ export async function listAppointments(q: AppointmentQuery = {}): Promise<Appoin
   if (q.status) filter.status = q.status;
   if (q.phone) filter.phone = q.phone;
   if (q.upcoming) filter.startsAt = { $gte: new Date().toISOString() };
-  const rows = await db.collection("wa_appointments")
-    .find(filter).sort({ startsAt: 1 }).limit(300).toArray();
+  const rows = await db
+    .collection("wa_appointments")
+    .find(filter)
+    .sort({ startsAt: 1 })
+    .limit(300)
+    .toArray();
   return rows.map(docToAppointment);
 }
 
 export async function setAppointmentStatus(
-  id: string, status: Appointment["status"],
+  id: string,
+  status: Appointment["status"],
 ): Promise<string | Appointment> {
   if (!ObjectId.isValid(id)) return "Invalid appointment";
   const db = await getDb();
-  const r = await db.collection("wa_appointments").findOneAndUpdate(
-    { _id: new ObjectId(id) },
-    { $set: { status, updatedAt: new Date().toISOString() } },
-    { returnDocument: "after" },
-  );
+  const r = await db
+    .collection("wa_appointments")
+    .findOneAndUpdate(
+      { _id: new ObjectId(id) },
+      { $set: { status, updatedAt: new Date().toISOString() } },
+      { returnDocument: "after" },
+    );
   if (!r) return "Appointment not found";
   return docToAppointment(r as Record<string, unknown>);
 }

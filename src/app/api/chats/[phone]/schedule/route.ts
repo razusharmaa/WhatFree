@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/server/auth/session";
-import { scheduleMessage, listScheduledForChat, cancelScheduledMessage } from "@/server/whatsapp/scheduled";
+import {
+  scheduleMessage,
+  listScheduledForChat,
+  cancelScheduledMessage,
+} from "@/server/whatsapp/scheduled";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +21,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { phone } = await ctx.params;
   const body = (await req.json().catch(() => ({}))) as { text?: string; scheduledAt?: string };
-  const result = await scheduleMessage(phone, String(body.text || ""), String(body.scheduledAt || ""), user.username);
+  const result = await scheduleMessage(
+    phone,
+    String(body.text || ""),
+    String(body.scheduledAt || ""),
+    user.username,
+  );
   if (typeof result === "string") return NextResponse.json({ error: result }, { status: 400 });
   return NextResponse.json({ ok: true, id: result.id });
 }

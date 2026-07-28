@@ -11,17 +11,23 @@ export function clientIp(req: Request): string {
 }
 
 /** Increment the window counter for `key`; returns whether the call is allowed. */
-export async function rateLimit(key: string, limit: number, windowMs: number): Promise<{ ok: boolean; retryInMs: number }> {
+export async function rateLimit(
+  key: string,
+  limit: number,
+  windowMs: number,
+): Promise<{ ok: boolean; retryInMs: number }> {
   const db = await getDb();
   const now = Date.now();
   const doc = await db.collection("wa_rate").findOne({ _id: key as never });
   const start = doc ? new Date(doc.windowStart).getTime() : 0;
   if (!doc || now - start >= windowMs) {
-    await db.collection("wa_rate").updateOne(
-      { _id: key as never },
-      { $set: { windowStart: new Date(now), count: 1 } },
-      { upsert: true },
-    );
+    await db
+      .collection("wa_rate")
+      .updateOne(
+        { _id: key as never },
+        { $set: { windowStart: new Date(now), count: 1 } },
+        { upsert: true },
+      );
     return { ok: true, retryInMs: windowMs };
   }
   if ((doc.count || 0) >= limit) return { ok: false, retryInMs: windowMs - (now - start) };
@@ -34,7 +40,11 @@ export async function rateLimit(key: string, limit: number, windowMs: number): P
  * Usage: `const limited = await limitOr429(req, "send", 30, 60_000); if (limited) return limited;`
  */
 export async function limitOr429(
-  req: Request, name: string, limit: number, windowMs: number, extraKey = "",
+  req: Request,
+  name: string,
+  limit: number,
+  windowMs: number,
+  extraKey = "",
 ): Promise<NextResponse | null> {
   const key = `${name}:${clientIp(req)}${extraKey ? ":" + extraKey : ""}`;
   const r = await rateLimit(key, limit, windowMs);

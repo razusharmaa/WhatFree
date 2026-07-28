@@ -61,19 +61,32 @@ function docToLink(d: Record<string, unknown>): TrackedLink {
 }
 
 export type LinkInput = {
-  name?: unknown; message?: unknown; channel?: unknown; active?: unknown; code?: unknown;
+  name?: unknown;
+  message?: unknown;
+  channel?: unknown;
+  active?: unknown;
+  code?: unknown;
 };
 
 function normalize(input: LinkInput, partial: boolean): string | Record<string, unknown> {
   const set: Record<string, unknown> = {};
   if (input.name !== undefined || !partial) {
-    const name = String(input.name || "").trim().slice(0, 60);
+    const name = String(input.name || "")
+      .trim()
+      .slice(0, 60);
     if (!name) return "Give the link a name so you can tell them apart";
     set.name = name;
   }
-  if (input.message !== undefined) set.message = String(input.message || "").trim().slice(0, 600);
+  if (input.message !== undefined)
+    set.message = String(input.message || "")
+      .trim()
+      .slice(0, 600);
   if (input.channel !== undefined) {
-    set.channel = String(input.channel || "").trim().toLowerCase().replace(/[^a-z0-9 _-]/g, "").slice(0, 30);
+    set.channel = String(input.channel || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9 _-]/g, "")
+      .slice(0, 30);
   }
   if (input.active !== undefined) set.active = input.active !== false;
   return set;
@@ -91,12 +104,19 @@ async function uniqueCode(): Promise<string> {
 
 export async function listLinks(): Promise<TrackedLink[]> {
   const db = await getDb();
-  const rows = await db.collection("wa_links").find({}).sort({ createdAt: -1 }).limit(MAX_LINKS).toArray();
+  const rows = await db
+    .collection("wa_links")
+    .find({})
+    .sort({ createdAt: -1 })
+    .limit(MAX_LINKS)
+    .toArray();
   return rows.map(docToLink);
 }
 
 export async function getLinkByCode(code: string): Promise<TrackedLink | null> {
-  const c = String(code || "").trim().toLowerCase();
+  const c = String(code || "")
+    .trim()
+    .toLowerCase();
   if (!c) return null;
   const db = await getDb();
   const d = await db.collection("wa_links").findOne({ code: c });
@@ -119,8 +139,16 @@ export async function createLink(input: LinkInput): Promise<string | TrackedLink
   }
   const now = new Date().toISOString();
   const doc = {
-    message: "", channel: "", active: true, clicks: 0, chats: 0, lastClickAt: "",
-    ...set, code: await uniqueCode(), createdAt: now, updatedAt: now,
+    message: "",
+    channel: "",
+    active: true,
+    clicks: 0,
+    chats: 0,
+    lastClickAt: "",
+    ...set,
+    code: await uniqueCode(),
+    createdAt: now,
+    updatedAt: now,
   };
   const r = await db.collection("wa_links").insertOne(doc);
   return docToLink({ _id: r.insertedId, ...doc });
@@ -132,10 +160,12 @@ export async function updateLink(id: string, input: LinkInput): Promise<string |
   if (typeof set === "string") return set;
   if (Object.keys(set).length === 0) return "Nothing to update";
   const db = await getDb();
-  const r = await db.collection("wa_links").updateOne(
-    { _id: new ObjectId(id) },
-    { $set: { ...set, updatedAt: new Date().toISOString() } },
-  );
+  const r = await db
+    .collection("wa_links")
+    .updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { ...set, updatedAt: new Date().toISOString() } },
+    );
   return r.matchedCount === 0 ? "Link not found" : null;
 }
 
@@ -149,10 +179,9 @@ export async function deleteLink(id: string): Promise<string | null> {
 /** Count a click. Fire-and-forget: never delay the redirect for analytics. */
 export async function recordClick(code: string): Promise<void> {
   const db = await getDb();
-  await db.collection("wa_links").updateOne(
-    { code },
-    { $inc: { clicks: 1 }, $set: { lastClickAt: new Date().toISOString() } },
-  );
+  await db
+    .collection("wa_links")
+    .updateOne({ code }, { $inc: { clicks: 1 }, $set: { lastClickAt: new Date().toISOString() } });
 }
 
 /** A click that turned into a real conversation — the number that matters. */

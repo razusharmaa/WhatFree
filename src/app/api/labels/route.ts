@@ -20,7 +20,11 @@ export async function GET() {
 export async function POST(req: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const body = (await req.json().catch(() => ({}))) as { name?: string; color?: string; scope?: string };
+  const body = (await req.json().catch(() => ({}))) as {
+    name?: string;
+    color?: string;
+    scope?: string;
+  };
   const result = await createLabel(user, body);
   if (typeof result === "string") return NextResponse.json({ error: result }, { status: 400 });
   return NextResponse.json({ ok: true, label: result });

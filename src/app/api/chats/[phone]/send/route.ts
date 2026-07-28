@@ -13,17 +13,19 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
   if (limited) return limited;
 
   const { phone } = await ctx.params;
-  if (phone.replace(/[^\d]/g, "").length < 8) return NextResponse.json({ error: "invalid number" }, { status: 400 });
+  if (phone.replace(/[^\d]/g, "").length < 8)
+    return NextResponse.json({ error: "invalid number" }, { status: 400 });
   const { text, replyToWamid, replyPreview } = (await req.json()) as {
-    text?: string; replyToWamid?: string; replyPreview?: string;
+    text?: string;
+    replyToWamid?: string;
+    replyPreview?: string;
   };
   if (!text?.trim()) return NextResponse.json({ error: "text required" }, { status: 400 });
 
   // Real WhatsApp reply needs the quoted message's id. For messages logged before
   // ids were captured, fall back to WhatsApp's "> " quote formatting in the body.
-  const outBody = !replyToWamid && replyPreview
-    ? `> ${replyPreview.replace(/\n/g, " ")}\n${text}`
-    : text;
+  const outBody =
+    !replyToWamid && replyPreview ? `> ${replyPreview.replace(/\n/g, " ")}\n${text}` : text;
   const payload: Record<string, unknown> = {
     messaging_product: "whatsapp",
     to: phone,

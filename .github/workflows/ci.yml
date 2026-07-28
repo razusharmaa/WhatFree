@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A second push to the same PR cancels the first — no point burning minutes on
+# a commit that is already superseded.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npx eslint src
+
+      - name: Format check
+        run: npx prettier --check "src/**/*.{ts,tsx}"
+
+      - name: Unit tests
+        run: npx vitest run
+
+      # The build is the real integration test here: it typechecks every route,
+      # prerenders the docs and legal pages, and fails on a bad import that
+      # tsc alone would let through.
+      #
+      # No database is available in CI, and none is needed — the app falls back
+      # to env defaults when Mongo is unreachable, which is exactly the path a
+      # fresh clone takes. A dummy URI keeps that path honest.
+      - name: Build
+        run: npx next build
+        env:
+          MONGODB_URI: mongodb://localhost:27017
+          DB_NAME: ci
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Fail only on genuinely serious problems in code that actually ships.
+      # Dev-only tooling advisories should not block a bug fix.
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=critical

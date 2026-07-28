@@ -5,7 +5,8 @@ import { getDb } from "@/server/db/mongo";
 
 // Deletes selected images from Cloudinary (and clears cached URLs in chat logs).
 export async function POST(req: Request) {
-  if (!(await requireRole("editor"))) return NextResponse.json({ error: "forbidden — editor role needed" }, { status: 403 });
+  if (!(await requireRole("editor")))
+    return NextResponse.json({ error: "forbidden — editor role needed" }, { status: 403 });
 
   const { publicIds } = (await req.json()) as { publicIds?: string[] };
   if (!Array.isArray(publicIds) || publicIds.length === 0) {
@@ -19,8 +20,12 @@ export async function POST(req: Request) {
   try {
     const db = await getDb();
     const urls = ids.map((id) => new RegExp(id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-    await db.collection("wachats").updateMany({ imageUrl: { $in: urls } }, { $set: { imageUrl: "" } });
-  } catch { /* best effort */ }
+    await db
+      .collection("wachats")
+      .updateMany({ imageUrl: { $in: urls } }, { $set: { imageUrl: "" } });
+  } catch {
+    /* best effort */
+  }
 
   const deleted = Object.keys(result.deleted || {}).length;
   return NextResponse.json({ ok: true, deleted });

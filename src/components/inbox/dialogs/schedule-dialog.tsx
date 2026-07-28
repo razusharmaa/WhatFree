@@ -7,7 +7,11 @@
 import * as React from "react";
 import { toast } from "sonner";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -18,7 +22,12 @@ import { Clock, CalendarClock, Trash2, Loader2, AlarmClock } from "lucide-react"
 
 type ScheduledMessage = { id: string; text: string; scheduledAt: string; status: string };
 
-export function ScheduleDialog({ open, onClose, phone, onChanged }: {
+export function ScheduleDialog({
+  open,
+  onClose,
+  phone,
+  onChanged,
+}: {
   open: boolean;
   onClose: () => void;
   phone: string | null;
@@ -39,7 +48,9 @@ export function ScheduleDialog({ open, onClose, phone, onChanged }: {
 
   React.useEffect(() => {
     if (open) {
-      setText(""); setDay(new Date(Date.now() + 24 * 3600_000)); setTime("09:00");
+      setText("");
+      setDay(new Date(Date.now() + 24 * 3600_000));
+      setTime("09:00");
       load();
     }
   }, [open, load]);
@@ -57,7 +68,9 @@ export function ScheduleDialog({ open, onClose, phone, onChanged }: {
     });
     setSaving(false);
     if (res.ok) {
-      toast.success(`⏰ Scheduled for ${when.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`);
+      toast.success(
+        `⏰ Scheduled for ${when.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`,
+      );
       setText("");
       load();
       onChanged();
@@ -69,32 +82,58 @@ export function ScheduleDialog({ open, onClose, phone, onChanged }: {
   const cancel = async (id: string) => {
     if (!phone) return;
     setCancelingId(id);
-    const res = await fetch(`/api/chats/${encodeURIComponent(phone)}/schedule?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    const res = await fetch(
+      `/api/chats/${encodeURIComponent(phone)}/schedule?id=${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    );
     setCancelingId(null);
-    if (res.ok) { toast.success("Canceled"); load(); onChanged(); }
-    else toast.error((await res.json().catch(() => ({}))).error || "Could not cancel");
+    if (res.ok) {
+      toast.success("Canceled");
+      load();
+      onChanged();
+    } else toast.error((await res.json().catch(() => ({}))).error || "Could not cancel");
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
+    >
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Clock className="h-5 w-5 text-[#00a884]" /> Schedule a message</DialogTitle>
-          <DialogDescription>Sends automatically at the chosen time — needs the app open somewhere at that moment.</DialogDescription>
+          <DialogTitle className="flex items-center gap-2">
+            <Clock className="h-5 w-5 text-[#00a884]" /> Schedule a message
+          </DialogTitle>
+          <DialogDescription>
+            Sends automatically at the chosen time — needs the app open somewhere at that moment.
+          </DialogDescription>
         </DialogHeader>
 
         {items === null ? (
           <p className="py-2 text-center text-sm text-muted-foreground">Loading…</p>
         ) : items.length > 0 ? (
           <div className="space-y-1.5">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Upcoming</p>
+            <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              Upcoming
+            </p>
             {items.map((m) => (
-              <div key={m.id} className="flex items-start gap-2.5 rounded-lg border p-2.5 dark:border-[#222d34]">
+              <div
+                key={m.id}
+                className="flex items-start gap-2.5 rounded-lg border p-2.5 dark:border-[#222d34]"
+              >
                 <AlarmClock className="mt-0.5 h-4 w-4 shrink-0 text-[#00a884]" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm">{m.text}</p>
                   <p className="text-[11px] text-muted-foreground">
-                    {new Date(m.scheduledAt).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                    {new Date(m.scheduledAt).toLocaleString([], {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
                   </p>
                 </div>
                 <button
@@ -103,7 +142,11 @@ export function ScheduleDialog({ open, onClose, phone, onChanged }: {
                   aria-label="Cancel scheduled message"
                   className="shrink-0 rounded-full p-1.5 text-red-500 transition hover:bg-red-500/10 disabled:opacity-50"
                 >
-                  {cancelingId === m.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                  {cancelingId === m.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" />
+                  )}
                 </button>
               </div>
             ))}
@@ -111,7 +154,9 @@ export function ScheduleDialog({ open, onClose, phone, onChanged }: {
         ) : null}
 
         <div className="space-y-2.5 rounded-xl border bg-black/2 p-3 dark:border-[#222d34] dark:bg-white/2">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">New scheduled message</p>
+          <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            New scheduled message
+          </p>
           <Textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -122,29 +167,59 @@ export function ScheduleDialog({ open, onClose, phone, onChanged }: {
           />
           <div className="flex flex-wrap items-center gap-2">
             <Popover>
-              <PopoverTrigger render={<Button variant="outline" className="h-9 justify-start gap-1.5 rounded-lg text-sm font-normal" />}>
+              <PopoverTrigger
+                render={
+                  <Button
+                    variant="outline"
+                    className="h-9 justify-start gap-1.5 rounded-lg text-sm font-normal"
+                  />
+                }
+              >
                 <CalendarClock className="h-4 w-4 text-muted-foreground" />
-                {day ? day.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) : "Pick a day"}
+                {day
+                  ? day.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })
+                  : "Pick a day"}
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="start">
-                <Calendar mode="single" selected={day} onSelect={setDay} disabled={{ before: new Date() }} autoFocus />
+                <Calendar
+                  mode="single"
+                  selected={day}
+                  onSelect={setDay}
+                  disabled={{ before: new Date() }}
+                  autoFocus
+                />
               </PopoverContent>
             </Popover>
             <div className="flex items-center gap-1">
-              <TimePartSelect value={time.split(":")[0] || "09"} options={HOURS} onChange={(h) => setTime(`${h}:${time.split(":")[1] || "00"}`)} />
+              <TimePartSelect
+                value={time.split(":")[0] || "09"}
+                options={HOURS}
+                onChange={(h) => setTime(`${h}:${time.split(":")[1] || "00"}`)}
+              />
               <span className="text-sm font-semibold text-muted-foreground">:</span>
-              <TimePartSelect value={time.split(":")[1] || "00"} options={MINUTES} onChange={(m) => setTime(`${time.split(":")[0] || "09"}:${m}`)} />
+              <TimePartSelect
+                value={time.split(":")[1] || "00"}
+                options={MINUTES}
+                onChange={(m) => setTime(`${time.split(":")[0] || "09"}:${m}`)}
+              />
             </div>
           </div>
           {when && (
-            <p className={`text-[11px] font-medium ${valid ? "text-[#008069] dark:text-[#25d366]" : "text-red-500"}`}>
+            <p
+              className={`text-[11px] font-medium ${valid ? "text-[#008069] dark:text-[#25d366]" : "text-red-500"}`}
+            >
               {valid
                 ? `Sends ${when.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`
                 : "Pick a time in the future."}
             </p>
           )}
-          <Button onClick={schedule} disabled={saving || !valid} className="h-9 w-full gap-1.5 bg-[#00a884] hover:bg-[#008f72]">
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Clock className="h-4 w-4" />} Schedule
+          <Button
+            onClick={schedule}
+            disabled={saving || !valid}
+            className="h-9 w-full gap-1.5 bg-[#00a884] hover:bg-[#008f72]"
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Clock className="h-4 w-4" />}{" "}
+            Schedule
           </Button>
         </div>
       </DialogContent>

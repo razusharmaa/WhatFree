@@ -9,15 +9,47 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
-  DropdownMenuLabel, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
-  DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
+  DropdownMenuCheckboxItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
 } from "@/components/ui/dropdown-menu";
 import {
-  MessageSquarePlus, Images, MoreVertical, FileText, Megaphone, Cpu, Users, Briefcase,
-  BarChart3, BellOff, Bell, MonitorSmartphone, Sun, Moon, LogOut, Search, MessageSquareText,
-  AlarmClock, CheckCircle2, Pencil, ShoppingCart, Package,
-  LayoutGrid, Send, Wrench, Settings, SlidersHorizontal,
+  MessageSquarePlus,
+  Images,
+  MoreVertical,
+  FileText,
+  Megaphone,
+  Cpu,
+  Users,
+  Briefcase,
+  BarChart3,
+  BellOff,
+  Bell,
+  MonitorSmartphone,
+  Sun,
+  Moon,
+  LogOut,
+  Search,
+  MessageSquareText,
+  AlarmClock,
+  CheckCircle2,
+  Pencil,
+  ShoppingCart,
+  Package,
+  LayoutGrid,
+  Send,
+  Wrench,
+  Settings,
+  SlidersHorizontal,
 } from "lucide-react";
 import { initials, timeShort } from "@/lib/format";
 import type { Chat, Hit, ChatFilter, Label } from "@/components/inbox/types";
@@ -31,7 +63,14 @@ type ThemeMode = "light" | "dark" | "system";
  * chips (it can never overlap them) and fades in only while scrolling.
  * The ⚙ manage button sits fixed at the right edge, outside the scroll strip.
  */
-function FilterChips({ filter, onFilter, totalUnread, filterCounts, labels, onManageLabels }: {
+function FilterChips({
+  filter,
+  onFilter,
+  totalUnread,
+  filterCounts,
+  labels,
+  onManageLabels,
+}: {
   filter: ChatFilter;
   onFilter: (f: ChatFilter) => void;
   totalUnread: number;
@@ -50,7 +89,10 @@ function FilterChips({ filter, onFilter, totalUnread, filterCounts, labels, onMa
     const el = stripRef.current;
     if (!el) return;
     const { scrollWidth, clientWidth, scrollLeft } = el;
-    if (scrollWidth <= clientWidth + 1) { setThumb({ widthPct: 100, leftPct: 0 }); return; }
+    if (scrollWidth <= clientWidth + 1) {
+      setThumb({ widthPct: 100, leftPct: 0 });
+      return;
+    }
     setThumb({
       widthPct: (clientWidth / scrollWidth) * 100,
       leftPct: (scrollLeft / scrollWidth) * 100,
@@ -98,7 +140,11 @@ function FilterChips({ filter, onFilter, totalUnread, filterCounts, labels, onMa
   };
   // A drag must not also count as a chip click.
   const onClickCapture = (e: React.MouseEvent) => {
-    if (drag.current.moved) { e.preventDefault(); e.stopPropagation(); drag.current.moved = false; }
+    if (drag.current.moved) {
+      e.preventDefault();
+      e.stopPropagation();
+      drag.current.moved = false;
+    }
   };
 
   const builtIn: [ChatFilter, string][] = [
@@ -171,14 +217,39 @@ function FilterChips({ filter, onFilter, totalUnread, filterCounts, labels, onMa
 }
 
 export function ChatSidebar({
-  appName, businessNumber, totalUnread,
-  me, isEditor, isAdmin,
-  search, onSearch, filter, onFilter, filterCounts, labels, onManageLabels,
-  showingSearch, searching, hits,
+  appName,
+  businessNumber,
+  totalUnread,
+  me,
+  isEditor,
+  isAdmin,
+  search,
+  onSearch,
+  filter,
+  onFilter,
+  filterCounts,
+  labels,
+  onManageLabels,
+  showingSearch,
+  searching,
+  hits,
   commerceOn,
-  chats, chatsLoaded, active, onOpenChat,
-  notify, onToggleNotify, themeMode, onTheme,
-  onNewChat, onNavigate, onOpenTemplates, onOpenBroadcast, onOpenAi, onOpenTools, onOpenStats, onLogout,
+  chats,
+  chatsLoaded,
+  active,
+  onOpenChat,
+  notify,
+  onToggleNotify,
+  themeMode,
+  onTheme,
+  onNewChat,
+  onNavigate,
+  onOpenTemplates,
+  onOpenBroadcast,
+  onOpenAi,
+  onOpenTools,
+  onOpenStats,
+  onLogout,
 }: {
   appName: string;
   businessNumber: string;
@@ -220,24 +291,41 @@ export function ChatSidebar({
       className={`${active ? "hidden md:flex" : "flex"} w-full min-h-0 flex-col border-r bg-white dark:border-[#222d34] dark:bg-[#111b21] md:w-95`}
     >
       <header className="flex shrink-0 items-center gap-2 bg-[#008069] px-3 py-3 text-white dark:bg-[#202c33] md:px-4">
-        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-lg">💬</div>
+        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-lg">
+          💬
+        </div>
         <div className="min-w-0 flex-1">
           <h1 className="flex items-center gap-2 truncate font-semibold leading-tight">
             {appName}
             {totalUnread > 0 && (
-              <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-bold">{totalUnread}</span>
+              <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-bold">
+                {totalUnread}
+              </span>
             )}
           </h1>
           {businessNumber && <p className="text-[11px] text-white/75">{businessNumber}</p>}
         </div>
-        <button onClick={onNewChat} title="New chat" aria-label="New chat" className="rounded-full p-2 transition hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+        <button
+          onClick={onNewChat}
+          title="New chat"
+          aria-label="New chat"
+          className="rounded-full p-2 transition hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+        >
           <MessageSquarePlus className="h-5 w-5" />
         </button>
-        <button onClick={() => onNavigate("/media")} title="Media library" aria-label="Media library" className="rounded-full p-2 transition hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+        <button
+          onClick={() => onNavigate("/media")}
+          title="Media library"
+          aria-label="Media library"
+          className="rounded-full p-2 transition hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+        >
           <Images className="h-5 w-5" />
         </button>
         <DropdownMenu>
-          <DropdownMenuTrigger className="rounded-full p-2 text-white transition hover:bg-white/15" aria-label="Menu">
+          <DropdownMenuTrigger
+            className="rounded-full p-2 text-white transition hover:bg-white/15"
+            aria-label="Menu"
+          >
             <MoreVertical className="h-5 w-5" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-60">
@@ -247,7 +335,9 @@ export function ChatSidebar({
                   {initials(me.name || me.username, me.username)}
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold leading-tight">{me.name || me.username}</p>
+                  <p className="truncate text-sm font-semibold leading-tight">
+                    {me.name || me.username}
+                  </p>
                   <p className="text-[11px] capitalize text-muted-foreground">{me.role}</p>
                 </div>
               </div>
@@ -255,28 +345,46 @@ export function ChatSidebar({
 
             {/* Workspace — the records & catalog you browse */}
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger><LayoutGrid className="h-4 w-4" /> Workspace</DropdownMenuSubTrigger>
+              <DropdownMenuSubTrigger>
+                <LayoutGrid className="h-4 w-4" /> Workspace
+              </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="w-52">
-                <DropdownMenuItem onClick={() => onNavigate("/contacts")}><Users className="h-4 w-4" /> Contacts</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onNavigate("/contacts")}>
+                  <Users className="h-4 w-4" /> Contacts
+                </DropdownMenuItem>
                 {/* Commerce module (Admin → Features) — hidden when switched off. */}
                 {commerceOn && (
-                  <DropdownMenuItem onClick={() => onNavigate("/orders")}><ShoppingCart className="h-4 w-4" /> Orders</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => onNavigate("/orders")}>
+                    <ShoppingCart className="h-4 w-4" /> Orders
+                  </DropdownMenuItem>
                 )}
                 {commerceOn && (
-                  <DropdownMenuItem onClick={() => onNavigate("/products")}><Package className="h-4 w-4" /> Products</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => onNavigate("/products")}>
+                    <Package className="h-4 w-4" /> Products
+                  </DropdownMenuItem>
                 )}
-                <DropdownMenuItem onClick={() => onNavigate("/media")}><Images className="h-4 w-4" /> Media library</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onNavigate("/media")}>
+                  <Images className="h-4 w-4" /> Media library
+                </DropdownMenuItem>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
 
             {/* Marketing — outreach & automation (editors and admins) */}
             {isEditor && (
               <DropdownMenuSub>
-                <DropdownMenuSubTrigger><Megaphone className="h-4 w-4" /> Marketing</DropdownMenuSubTrigger>
+                <DropdownMenuSubTrigger>
+                  <Megaphone className="h-4 w-4" /> Marketing
+                </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="w-52">
-                  <DropdownMenuItem onClick={onOpenBroadcast}><Send className="h-4 w-4" /> Broadcast</DropdownMenuItem>
-                  <DropdownMenuItem onClick={onOpenTemplates}><FileText className="h-4 w-4" /> Templates</DropdownMenuItem>
-                  <DropdownMenuItem onClick={onOpenAi}><Cpu className="h-4 w-4" /> AI integration</DropdownMenuItem>
+                  <DropdownMenuItem onClick={onOpenBroadcast}>
+                    <Send className="h-4 w-4" /> Broadcast
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={onOpenTemplates}>
+                    <FileText className="h-4 w-4" /> Templates
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={onOpenAi}>
+                    <Cpu className="h-4 w-4" /> AI integration
+                  </DropdownMenuItem>
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
             )}
@@ -284,13 +392,23 @@ export function ChatSidebar({
             {/* Manage — team, tools, insights & admin (editors and admins) */}
             {isEditor && (
               <DropdownMenuSub>
-                <DropdownMenuSubTrigger><Wrench className="h-4 w-4" /> Manage</DropdownMenuSubTrigger>
+                <DropdownMenuSubTrigger>
+                  <Wrench className="h-4 w-4" /> Manage
+                </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="w-52">
-                  <DropdownMenuItem onClick={onOpenStats}><BarChart3 className="h-4 w-4" /> Stats · last 7 days</DropdownMenuItem>
-                  <DropdownMenuItem onClick={onOpenTools}><Briefcase className="h-4 w-4" /> Business tools</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onNavigate("/admin/users")}><Users className="h-4 w-4" /> Manage users</DropdownMenuItem>
+                  <DropdownMenuItem onClick={onOpenStats}>
+                    <BarChart3 className="h-4 w-4" /> Stats · last 7 days
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={onOpenTools}>
+                    <Briefcase className="h-4 w-4" /> Business tools
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => onNavigate("/admin/users")}>
+                    <Users className="h-4 w-4" /> Manage users
+                  </DropdownMenuItem>
                   {isAdmin && (
-                    <DropdownMenuItem onClick={() => onNavigate("/admin")}><Settings className="h-4 w-4" /> Admin settings</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onNavigate("/admin")}>
+                      <Settings className="h-4 w-4" /> Admin settings
+                    </DropdownMenuItem>
                   )}
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
@@ -300,26 +418,40 @@ export function ChatSidebar({
 
             {/* Preferences — notifications + appearance */}
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger><SlidersHorizontal className="h-4 w-4" /> Preferences</DropdownMenuSubTrigger>
+              <DropdownMenuSubTrigger>
+                <SlidersHorizontal className="h-4 w-4" /> Preferences
+              </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="w-52">
                 <DropdownMenuCheckboxItem checked={notify} onCheckedChange={() => onToggleNotify()}>
-                  {notify ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />} Notifications
+                  {notify ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}{" "}
+                  Notifications
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuSeparator />
                 {/* The label must live INSIDE the radio group — Base UI's
                     GroupLabel reads its context from Menu.Group/RadioGroup. */}
-                <DropdownMenuRadioGroup value={themeMode} onValueChange={(v) => onTheme(v as ThemeMode)}>
+                <DropdownMenuRadioGroup
+                  value={themeMode}
+                  onValueChange={(v) => onTheme(v as ThemeMode)}
+                >
                   <DropdownMenuLabel>Appearance</DropdownMenuLabel>
-                  <DropdownMenuRadioItem value="system"><MonitorSmartphone className="h-4 w-4" /> System</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="light"><Sun className="h-4 w-4" /> Light</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="dark"><Moon className="h-4 w-4" /> Dark</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="system">
+                    <MonitorSmartphone className="h-4 w-4" /> System
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="light">
+                    <Sun className="h-4 w-4" /> Light
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="dark">
+                    <Moon className="h-4 w-4" /> Dark
+                  </DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
 
             <DropdownMenuSeparator />
 
-            <DropdownMenuItem variant="destructive" onClick={onLogout}><LogOut className="h-4 w-4" /> Log out</DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onClick={onLogout}>
+              <LogOut className="h-4 w-4" /> Log out
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </header>
@@ -350,7 +482,9 @@ export function ChatSidebar({
         {showingSearch ? (
           <div>
             <p className="px-3 pt-3 text-xs font-medium text-muted-foreground">
-              {searching ? "Searching…" : `${hits.length} message${hits.length === 1 ? "" : "s"} found`}
+              {searching
+                ? "Searching…"
+                : `${hits.length} message${hits.length === 1 ? "" : "s"} found`}
             </p>
             {hits.map((h, i) => (
               <button
@@ -363,7 +497,9 @@ export function ChatSidebar({
                   <p className="truncate text-sm font-medium">{h.name || "+" + h.phone}</p>
                   <p className="truncate text-xs text-muted-foreground">{h.text}</p>
                 </div>
-                <span className="shrink-0 text-[10px] text-muted-foreground">{timeShort(h.createdAt)}</span>
+                <span className="shrink-0 text-[10px] text-muted-foreground">
+                  {timeShort(h.createdAt)}
+                </span>
               </button>
             ))}
           </div>
@@ -397,27 +533,52 @@ export function ChatSidebar({
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-2">
-                  <p className={`truncate ${c.unread ? "font-bold" : "font-medium"}`}>{c.name || "+" + c.phone}</p>
-                  <span className={`flex shrink-0 items-center gap-1 text-[11px] ${c.unread ? "font-semibold text-[#00a884]" : "text-muted-foreground"}`}>
+                  <p className={`truncate ${c.unread ? "font-bold" : "font-medium"}`}>
+                    {c.name || "+" + c.phone}
+                  </p>
+                  <span
+                    className={`flex shrink-0 items-center gap-1 text-[11px] ${c.unread ? "font-semibold text-[#00a884]" : "text-muted-foreground"}`}
+                  >
                     {c.muted && <BellOff className="h-3 w-3" />}
                     {timeShort(c.lastAt)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <p className={`truncate text-sm ${c.unread ? "text-foreground" : "text-muted-foreground"}`}>
-                    {c.lastBy !== "customer" && <span className="text-[#008069] dark:text-[#25d366]">↩ </span>}
+                  <p
+                    className={`truncate text-sm ${c.unread ? "text-foreground" : "text-muted-foreground"}`}
+                  >
+                    {c.lastBy !== "customer" && (
+                      <span className="text-[#008069] dark:text-[#25d366]">↩ </span>
+                    )}
                     {c.lastText}
                   </p>
                   <span className="flex shrink-0 items-center gap-1">
                     {/* label dots (up to 3) + workflow badges: pending / resolved / snoozed / assignee */}
                     {(c.labels || []).slice(0, 3).map((id) => {
                       const l = labels.find((x) => x.id === id);
-                      return l ? <span key={id} title={l.name} className="h-2 w-2 rounded-full" style={{ background: l.color }} /> : null;
+                      return l ? (
+                        <span
+                          key={id}
+                          title={l.name}
+                          className="h-2 w-2 rounded-full"
+                          style={{ background: l.color }}
+                        />
+                      ) : null;
                     })}
-                    {c.status === "pending" && <span title="Pending" className="h-2 w-2 rounded-full bg-amber-500" />}
-                    {c.status === "resolved" && <CheckCircle2 className="h-3.5 w-3.5 text-muted-foreground" aria-label="Resolved" />}
+                    {c.status === "pending" && (
+                      <span title="Pending" className="h-2 w-2 rounded-full bg-amber-500" />
+                    )}
+                    {c.status === "resolved" && (
+                      <CheckCircle2
+                        className="h-3.5 w-3.5 text-muted-foreground"
+                        aria-label="Resolved"
+                      />
+                    )}
                     {!!c.snoozeUntil && c.snoozeUntil > new Date().toISOString() && (
-                      <AlarmClock className="h-3.5 w-3.5 text-muted-foreground" aria-label="Snoozed" />
+                      <AlarmClock
+                        className="h-3.5 w-3.5 text-muted-foreground"
+                        aria-label="Snoozed"
+                      />
                     )}
                     {c.assignedTo && (
                       <span

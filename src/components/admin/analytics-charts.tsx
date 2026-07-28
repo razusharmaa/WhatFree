@@ -48,7 +48,9 @@ export function MessagesChart({ data }: { data: DayPoint[] }) {
   const [hover, setHover] = React.useState<number | null>(null);
   const wrapRef = React.useRef<HTMLDivElement>(null);
 
-  const W = 720, H = 240, PAD = { t: 12, r: 14, b: 26, l: 38 };
+  const W = 720,
+    H = 240,
+    PAD = { t: 12, r: 14, b: 26, l: 38 };
   const plotW = W - PAD.l - PAD.r;
   const plotH = H - PAD.t - PAD.b;
 
@@ -61,7 +63,9 @@ export function MessagesChart({ data }: { data: DayPoint[] }) {
   const y = (v: number) => PAD.t + plotH - (v / top) * plotH;
 
   const path = (key: "received" | "sent") =>
-    data.map((d, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(d[key]).toFixed(1)}`).join(" ");
+    data
+      .map((d, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(d[key]).toFixed(1)}`)
+      .join(" ");
 
   const colour = (k: "received" | "sent") => (dark ? SERIES[k].dark : SERIES[k].light);
   const surface = dark ? "#111b21" : "#ffffff";
@@ -80,7 +84,14 @@ export function MessagesChart({ data }: { data: DayPoint[] }) {
         title="Messages over time"
         onToggle={() => setAsTable(false)}
         isTable
-        legend={<Legend items={[["received", colour("received")], ["sent", colour("sent")]]} />}
+        legend={
+          <Legend
+            items={[
+              ["received", colour("received")],
+              ["sent", colour("sent")],
+            ]}
+          />
+        }
       >
         <div className="max-h-64 overflow-auto">
           <table className="w-full text-[12.5px]">
@@ -112,18 +123,45 @@ export function MessagesChart({ data }: { data: DayPoint[] }) {
     <ChartFrame
       title="Messages over time"
       onToggle={() => setAsTable(true)}
-      legend={<Legend items={[["received", colour("received")], ["sent", colour("sent")]]} />}
+      legend={
+        <Legend
+          items={[
+            ["received", colour("received")],
+            ["sent", colour("sent")],
+          ]}
+        />
+      }
     >
-      <div ref={wrapRef} className="relative" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Messages received and sent per day">
+      <div
+        ref={wrapRef}
+        className="relative"
+        onPointerMove={onMove}
+        onPointerLeave={() => setHover(null)}
+      >
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="w-full"
+          role="img"
+          aria-label="Messages received and sent per day"
+        >
           {/* recessive hairline grid */}
           {[0, 1, 2, 3, 4].map((i) => (
             <g key={i}>
               <line
-                x1={PAD.l} x2={W - PAD.r} y1={y(step * i)} y2={y(step * i)}
-                stroke="currentColor" strokeWidth={1} className="text-black/10 dark:text-white/10"
+                x1={PAD.l}
+                x2={W - PAD.r}
+                y1={y(step * i)}
+                y2={y(step * i)}
+                stroke="currentColor"
+                strokeWidth={1}
+                className="text-black/10 dark:text-white/10"
               />
-              <text x={PAD.l - 6} y={y(step * i) + 3} textAnchor="end" className="fill-current text-[9px] text-muted-foreground">
+              <text
+                x={PAD.l - 6}
+                y={y(step * i) + 3}
+                textAnchor="end"
+                className="fill-current text-[9px] text-muted-foreground"
+              >
                 {step * i}
               </text>
             </g>
@@ -131,24 +169,62 @@ export function MessagesChart({ data }: { data: DayPoint[] }) {
 
           {data.length > 1 && (
             <>
-              <path d={path("received")} fill="none" stroke={colour("received")} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-              <path d={path("sent")} fill="none" stroke={colour("sent")} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+              <path
+                d={path("received")}
+                fill="none"
+                stroke={colour("received")}
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+              <path
+                d={path("sent")}
+                fill="none"
+                stroke={colour("sent")}
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
             </>
           )}
 
           {/* x labels: first, middle, last only — never every tick */}
-          {[0, Math.floor(data.length / 2), data.length - 1].filter((i, idx, a) => data[i] && a.indexOf(i) === idx).map((i) => (
-            <text key={i} x={x(i)} y={H - 8} textAnchor="middle" className="fill-current text-[9px] text-muted-foreground">
-              {shortDay(data[i].day)}
-            </text>
-          ))}
+          {[0, Math.floor(data.length / 2), data.length - 1]
+            .filter((i, idx, a) => data[i] && a.indexOf(i) === idx)
+            .map((i) => (
+              <text
+                key={i}
+                x={x(i)}
+                y={H - 8}
+                textAnchor="middle"
+                className="fill-current text-[9px] text-muted-foreground"
+              >
+                {shortDay(data[i].day)}
+              </text>
+            ))}
 
           {hover !== null && point && (
             <g>
-              <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={PAD.t + plotH} stroke="currentColor" strokeWidth={1} className="text-black/20 dark:text-white/25" />
+              <line
+                x1={x(hover)}
+                x2={x(hover)}
+                y1={PAD.t}
+                y2={PAD.t + plotH}
+                stroke="currentColor"
+                strokeWidth={1}
+                className="text-black/20 dark:text-white/25"
+              />
               {(["received", "sent"] as const).map((k) => (
                 // ≥8px marker with a 2px surface ring so it stays legible on the line
-                <circle key={k} cx={x(hover)} cy={y(point[k])} r={4.5} fill={colour(k)} stroke={surface} strokeWidth={2} />
+                <circle
+                  key={k}
+                  cx={x(hover)}
+                  cy={y(point[k])}
+                  r={4.5}
+                  fill={colour(k)}
+                  stroke={surface}
+                  strokeWidth={2}
+                />
               ))}
             </g>
           )}
@@ -187,11 +263,16 @@ export function HoursChart({ data }: { data: { hour: number; messages: number }[
   const label = (h: number) => `${((h + 11) % 12) + 1}${h < 12 ? "am" : "pm"}`;
 
   if (asTable) {
-    const busy = [...data].sort((a, b) => b.messages - a.messages).filter((d) => d.messages > 0).slice(0, 12);
+    const busy = [...data]
+      .sort((a, b) => b.messages - a.messages)
+      .filter((d) => d.messages > 0)
+      .slice(0, 12);
     return (
       <ChartFrame title="When customers message" onToggle={() => setAsTable(false)} isTable>
         {busy.length === 0 ? (
-          <p className="py-6 text-center text-[12.5px] text-muted-foreground">No inbound messages yet.</p>
+          <p className="py-6 text-center text-[12.5px] text-muted-foreground">
+            No inbound messages yet.
+          </p>
         ) : (
           <table className="w-full text-[12.5px]">
             <thead>
@@ -222,8 +303,16 @@ export function HoursChart({ data }: { data: { hour: number; messages: number }[
           // Sequential blue: lighter at low magnitude, darker at high.
           const t = d.messages / max;
           const fill = dark
-            ? (t > 0.66 ? "#3987e5" : t > 0.33 ? "#256abf" : "#184f95")
-            : (t > 0.66 ? "#2a78d6" : t > 0.33 ? "#5598e7" : "#9ec5f4");
+            ? t > 0.66
+              ? "#3987e5"
+              : t > 0.33
+                ? "#256abf"
+                : "#184f95"
+            : t > 0.66
+              ? "#2a78d6"
+              : t > 0.33
+                ? "#5598e7"
+                : "#9ec5f4";
           return (
             <button
               key={d.hour}
@@ -250,7 +339,11 @@ export function HoursChart({ data }: { data: { hour: number; messages: number }[
         })}
       </div>
       <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
-        <span>12am</span><span>6am</span><span>12pm</span><span>6pm</span><span>11pm</span>
+        <span>12am</span>
+        <span>6am</span>
+        <span>12pm</span>
+        <span>6pm</span>
+        <span>11pm</span>
       </div>
     </ChartFrame>
   );
@@ -269,8 +362,18 @@ function Legend({ items }: { items: [keyof typeof SERIES, string][] }) {
   );
 }
 
-function ChartFrame({ title, legend, onToggle, isTable, children }: {
-  title: string; legend?: React.ReactNode; onToggle: () => void; isTable?: boolean; children: React.ReactNode;
+function ChartFrame({
+  title,
+  legend,
+  onToggle,
+  isTable,
+  children,
+}: {
+  title: string;
+  legend?: React.ReactNode;
+  onToggle: () => void;
+  isTable?: boolean;
+  children: React.ReactNode;
 }) {
   return (
     <div>

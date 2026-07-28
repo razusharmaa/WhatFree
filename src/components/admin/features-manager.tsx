@@ -31,8 +31,8 @@ export function FeaturesManager() {
       <section className={cn(CARD, "p-5 sm:p-6")}>
         <h2 className="text-base font-semibold tracking-tight">Modules</h2>
         <p className="mt-0.5 mb-4 text-[13px] leading-relaxed text-muted-foreground">
-          Turn off what you don&apos;t use to keep the app focused. Nothing is deleted —
-          switching a module back on restores it exactly as it was.
+          Turn off what you don&apos;t use to keep the app focused. Nothing is deleted — switching a
+          module back on restores it exactly as it was.
         </p>
 
         <div className="space-y-2.5">
@@ -68,12 +68,18 @@ export function FeaturesManager() {
 
         <div className="mt-4 flex items-start gap-2 rounded-lg border bg-black/2 p-2.5 text-[12px] text-muted-foreground dark:border-[#222d34] dark:bg-white/2">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          Customers who already have a product link saved will see &ldquo;not found&rdquo; while Commerce is off.
+          Customers who already have a product link saved will see &ldquo;not found&rdquo; while
+          Commerce is off.
         </div>
 
         <div className="mt-5 border-t pt-4">
-          <Button onClick={() => cfg.saveKeys(KEYS)} disabled={saving || !dirty} className={cn(PRIMARY_BTN, "gap-1.5 disabled:opacity-50")}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null} {dirty ? "Save changes" : "Saved"}
+          <Button
+            onClick={() => cfg.saveKeys(KEYS)}
+            disabled={saving || !dirty}
+            className={cn(PRIMARY_BTN, "gap-1.5 disabled:opacity-50")}
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{" "}
+            {dirty ? "Save changes" : "Saved"}
           </Button>
         </div>
       </section>
@@ -81,7 +87,14 @@ export function FeaturesManager() {
   );
 }
 
-function ModuleRow({ icon, title, desc, checked, onChange, locked }: {
+function ModuleRow({
+  icon,
+  title,
+  desc,
+  checked,
+  onChange,
+  locked,
+}: {
   icon: React.ReactNode;
   title: string;
   desc: string;
@@ -90,10 +103,12 @@ function ModuleRow({ icon, title, desc, checked, onChange, locked }: {
   locked?: boolean;
 }) {
   return (
-    <div className={cn(
-      "flex items-start gap-3 rounded-xl border p-3.5 transition dark:border-[#222d34]",
-      locked && "opacity-70",
-    )}>
+    <div
+      className={cn(
+        "flex items-start gap-3 rounded-xl border p-3.5 transition dark:border-[#222d34]",
+        locked && "opacity-70",
+      )}
+    >
       <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#00a884]/12 text-[#008069] dark:text-[#25d366]">
         {icon}
       </span>

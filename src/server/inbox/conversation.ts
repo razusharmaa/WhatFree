@@ -31,7 +31,9 @@ export function metaOf(doc: Record<string, unknown> | null | undefined): Convers
   const status = doc?.status;
   return {
     assignedTo: typeof doc?.assignedTo === "string" ? (doc.assignedTo as string) : "",
-    status: CONVERSATION_STATUSES.includes(status as ConversationStatus) ? (status as ConversationStatus) : "open",
+    status: CONVERSATION_STATUSES.includes(status as ConversationStatus)
+      ? (status as ConversationStatus)
+      : "open",
     snoozeUntil: typeof doc?.snoozeUntil === "string" ? (doc.snoozeUntil as string) : "",
   };
 }
@@ -49,17 +51,20 @@ export async function updateConversationMeta(
     if (username) {
       // Identity matches the session rule: password accounts → username,
       // Google accounts → email.
-      const user = await db.collection("wa_users").findOne(
-        { $or: [{ username }, { email: username }], disabled: { $ne: true } },
-        { projection: { _id: 1 } },
-      );
+      const user = await db
+        .collection("wa_users")
+        .findOne(
+          { $or: [{ username }, { email: username }], disabled: { $ne: true } },
+          { projection: { _id: 1 } },
+        );
       if (!user) return "That user does not exist or is disabled";
     }
     set.assignedTo = username;
   }
 
   if (patch.status !== undefined) {
-    if (!CONVERSATION_STATUSES.includes(patch.status as ConversationStatus)) return "Invalid status";
+    if (!CONVERSATION_STATUSES.includes(patch.status as ConversationStatus))
+      return "Invalid status";
     set.status = patch.status;
   }
 
@@ -70,7 +75,9 @@ export async function updateConversationMeta(
   }
 
   if (Object.keys(set).length === 0) return "Nothing to update";
-  await db.collection("wa_settings").updateOne({ phone }, { $set: { phone, ...set } }, { upsert: true });
+  await db
+    .collection("wa_settings")
+    .updateOne({ phone }, { $set: { phone, ...set } }, { upsert: true });
   return null;
 }
 
@@ -104,35 +111,52 @@ export async function getRoutingConfig(): Promise<RoutingConfig> {
   const db = await getDb();
   const doc = await db.collection("wa_routing").findOne({ _id: "routing" } as never);
   const rules = Array.isArray(doc?.rules)
-    ? (doc!.rules as RoutingRule[]).filter((r) => r && typeof r.keyword === "string" && typeof r.assignTo === "string")
+    ? (doc!.rules as RoutingRule[]).filter(
+        (r) => r && typeof r.keyword === "string" && typeof r.assignTo === "string",
+      )
     : [];
   return { mode: doc?.mode === "round-robin" ? "round-robin" : "off", rules };
 }
 
-export async function saveRoutingConfig(input: { mode?: string; rules?: unknown }): Promise<RoutingConfig> {
+export async function saveRoutingConfig(input: {
+  mode?: string;
+  rules?: unknown;
+}): Promise<RoutingConfig> {
   const db = await getDb();
   const mode = input.mode === "round-robin" ? "round-robin" : "off";
   const rules: RoutingRule[] = Array.isArray(input.rules)
     ? (input.rules as RoutingRule[])
-        .filter((r) => r && typeof r.keyword === "string" && r.keyword.trim() && typeof r.assignTo === "string" && r.assignTo.trim())
+        .filter(
+          (r) =>
+            r &&
+            typeof r.keyword === "string" &&
+            r.keyword.trim() &&
+            typeof r.assignTo === "string" &&
+            r.assignTo.trim(),
+        )
         .slice(0, 50)
-        .map((r) => ({ keyword: r.keyword.trim().toLowerCase().slice(0, 60), assignTo: r.assignTo.trim().toLowerCase() }))
+        .map((r) => ({
+          keyword: r.keyword.trim().toLowerCase().slice(0, 60),
+          assignTo: r.assignTo.trim().toLowerCase(),
+        }))
     : [];
-  await db.collection("wa_routing").updateOne(
-    { _id: "routing" } as never,
-    { $set: { mode, rules } },
-    { upsert: true },
-  );
+  await db
+    .collection("wa_routing")
+    .updateOne({ _id: "routing" } as never, { $set: { mode, rules } }, { upsert: true });
   return { mode, rules };
 }
 
 /** All enabled users, minimal fields — the assignable pool. */
 async function assignablePool(db: Db): Promise<string[]> {
-  const users = await db.collection("wa_users")
+  const users = await db
+    .collection("wa_users")
     .find({ disabled: { $ne: true } }, { projection: { username: 1, email: 1 } })
     .toArray();
   // Password accounts → username; Google accounts → email (same as the session).
-  return users.map((u) => (u.username as string) || (u.email as string) || "").filter(Boolean).sort();
+  return users
+    .map((u) => (u.username as string) || (u.email as string) || "")
+    .filter(Boolean)
+    .sort();
 }
 
 /**
@@ -142,7 +166,9 @@ async function assignablePool(db: Db): Promise<string[]> {
  */
 export async function autoRouteConversation(db: Db, phone: string, text: string): Promise<string> {
   try {
-    const meta = await db.collection("wa_settings").findOne({ phone }, { projection: { assignedTo: 1 } });
+    const meta = await db
+      .collection("wa_settings")
+      .findOne({ phone }, { projection: { assignedTo: 1 } });
     if (meta?.assignedTo) return ""; // already owned — nothing to do
 
     const cfg = await getRoutingConfig();
@@ -152,20 +178,27 @@ export async function autoRouteConversation(db: Db, phone: string, text: string)
     let pick = "";
     const lower = (text || "").toLowerCase();
     for (const rule of cfg.rules) {
-      if (rule.keyword && lower.includes(rule.keyword) && pool.includes(rule.assignTo)) { pick = rule.assignTo; break; }
+      if (rule.keyword && lower.includes(rule.keyword) && pool.includes(rule.assignTo)) {
+        pick = rule.assignTo;
+        break;
+      }
     }
     if (!pick && cfg.mode === "round-robin") {
       // Atomic counter → fair rotation even with concurrent webhooks.
-      const r = await db.collection("wa_routing").findOneAndUpdate(
-        { _id: "rr-counter" } as never,
-        { $inc: { i: 1 } },
-        { upsert: true, returnDocument: "after" },
-      );
+      const r = await db
+        .collection("wa_routing")
+        .findOneAndUpdate(
+          { _id: "rr-counter" } as never,
+          { $inc: { i: 1 } },
+          { upsert: true, returnDocument: "after" },
+        );
       pick = pool[((r?.i as number) || 0) % pool.length];
     }
     if (!pick) return "";
 
-    await db.collection("wa_settings").updateOne({ phone }, { $set: { phone, assignedTo: pick } }, { upsert: true });
+    await db
+      .collection("wa_settings")
+      .updateOne({ phone }, { $set: { phone, assignedTo: pick } }, { upsert: true });
     return pick;
   } catch {
     return ""; // routing must never break message ingestion
@@ -180,20 +213,37 @@ export async function autoRouteConversation(db: Db, phone: string, text: string)
 
 const PRESENCE_FRESH_MS = 12_000;
 
-export async function touchPresence(db: Db, phone: string, username: string, name: string, typing: boolean): Promise<void> {
-  await db.collection("wa_presence").updateOne(
-    { phone, username },
-    { $set: { phone, username, name, typing, at: new Date() } },
-    { upsert: true },
-  );
+export async function touchPresence(
+  db: Db,
+  phone: string,
+  username: string,
+  name: string,
+  typing: boolean,
+): Promise<void> {
+  await db
+    .collection("wa_presence")
+    .updateOne(
+      { phone, username },
+      { $set: { phone, username, name, typing, at: new Date() } },
+      { upsert: true },
+    );
 }
 
 /** Other agents active in this conversation within the freshness window. */
-export async function listViewers(db: Db, phone: string, exceptUsername: string): Promise<{ username: string; name: string; typing: boolean }[]> {
+export async function listViewers(
+  db: Db,
+  phone: string,
+  exceptUsername: string,
+): Promise<{ username: string; name: string; typing: boolean }[]> {
   const since = new Date(Date.now() - PRESENCE_FRESH_MS);
-  const rows = await db.collection("wa_presence")
+  const rows = await db
+    .collection("wa_presence")
     .find({ phone, username: { $ne: exceptUsername }, at: { $gte: since } })
     .limit(10)
     .toArray();
-  return rows.map((r) => ({ username: r.username as string, name: (r.name as string) || "", typing: !!r.typing }));
+  return rows.map((r) => ({
+    username: r.username as string,
+    name: (r.name as string) || "",
+    typing: !!r.typing,
+  }));
 }

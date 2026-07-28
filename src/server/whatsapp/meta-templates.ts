@@ -14,7 +14,8 @@ import { countTemplateVars } from "@/lib/template-preview";
 // straight to a chat, no Meta review) already support images.
 // ---------------------------------------------------------------------------
 
-export type MetaTemplateStatus = "APPROVED" | "PENDING" | "REJECTED" | "IN_APPEAL" | "PAUSED" | "DISABLED" | string;
+export type MetaTemplateStatus =
+  "APPROVED" | "PENDING" | "REJECTED" | "IN_APPEAL" | "PAUSED" | "DISABLED" | string;
 
 export type MetaTemplate = {
   name: string;
@@ -36,8 +37,12 @@ type MetaComponent = {
   buttons?: { type: string; text: string }[];
 };
 type MetaTemplateRaw = {
-  name: string; language: string; category: string; status: string;
-  rejected_reason?: string; components?: MetaComponent[];
+  name: string;
+  language: string;
+  category: string;
+  status: string;
+  rejected_reason?: string;
+  components?: MetaComponent[];
 };
 
 function parseComponents(components: MetaComponent[] = []) {
@@ -58,7 +63,9 @@ let cache: { at: number; items: MetaTemplate[] } | null = null;
 const CACHE_MS = 60_000;
 
 /** All templates on this WABA, any status — the admin manager's full list. */
-export async function listAllMetaTemplates(force = false): Promise<{ items: MetaTemplate[]; error?: string }> {
+export async function listAllMetaTemplates(
+  force = false,
+): Promise<{ items: MetaTemplate[]; error?: string }> {
   const { wabaId, whatsappToken } = await getAppConfig();
   if (!wabaId) return { items: [], error: "missing_waba" };
   if (!force && cache && Date.now() - cache.at < CACHE_MS) return { items: cache.items };
@@ -72,7 +79,10 @@ export async function listAllMetaTemplates(force = false): Promise<{ items: Meta
   const items: MetaTemplate[] = ((d.data || []) as MetaTemplateRaw[]).map((t) => {
     const parsed = parseComponents(t.components);
     return {
-      name: t.name, language: t.language, category: t.category, status: t.status,
+      name: t.name,
+      language: t.language,
+      category: t.category,
+      status: t.status,
       rejectedReason: t.rejected_reason || "",
       ...parsed,
     };
@@ -82,12 +92,17 @@ export async function listAllMetaTemplates(force = false): Promise<{ items: Meta
 }
 
 /** Only APPROVED templates — the set broadcasts and campaigns are allowed to use. */
-export async function listApprovedMetaTemplates(): Promise<{ items: MetaTemplate[]; error?: string }> {
+export async function listApprovedMetaTemplates(): Promise<{
+  items: MetaTemplate[];
+  error?: string;
+}> {
   const { items, error } = await listAllMetaTemplates();
   return { items: items.filter((t) => t.status === "APPROVED"), error };
 }
 
-export function bustMetaTemplateCache() { cache = null; }
+export function bustMetaTemplateCache() {
+  cache = null;
+}
 
 export type NewMetaTemplate = {
   name: string;
@@ -103,9 +118,12 @@ export type NewMetaTemplate = {
 const NAME_RE = /^[a-z0-9_]{1,512}$/;
 
 /** Create + submit a new template for Meta's review. Returns an error string or ok. */
-export async function createMetaTemplate(input: NewMetaTemplate): Promise<{ ok: boolean; error?: string }> {
+export async function createMetaTemplate(
+  input: NewMetaTemplate,
+): Promise<{ ok: boolean; error?: string }> {
   const name = input.name.trim().toLowerCase();
-  if (!NAME_RE.test(name)) return { ok: false, error: "Name must be lowercase letters, numbers and underscores only" };
+  if (!NAME_RE.test(name))
+    return { ok: false, error: "Name must be lowercase letters, numbers and underscores only" };
   const body = input.body.trim();
   if (!body) return { ok: false, error: "Body text is required" };
   if (body.length > 1024) return { ok: false, error: "Body must be 1024 characters or fewer" };
@@ -115,24 +133,39 @@ export async function createMetaTemplate(input: NewMetaTemplate): Promise<{ ok: 
   // here would silently shift a later value into an earlier variable's slot.)
   const examples = (input.bodyExamples || []).slice(0, varCount).map((e) => String(e || "").trim());
   if (varCount > 0 && (examples.length < varCount || examples.some((e) => !e))) {
-    return { ok: false, error: `Provide an example value for each variable (${varCount} needed) — Meta requires this to review the template` };
+    return {
+      ok: false,
+      error: `Provide an example value for each variable (${varCount} needed) — Meta requires this to review the template`,
+    };
   }
 
   const components: Record<string, unknown>[] = [];
-  if (input.header?.trim()) components.push({ type: "HEADER", format: "TEXT", text: input.header.trim().slice(0, 60) });
+  if (input.header?.trim())
+    components.push({ type: "HEADER", format: "TEXT", text: input.header.trim().slice(0, 60) });
   components.push({
     type: "BODY",
     text: body,
     ...(varCount > 0 ? { example: { body_text: [examples] } } : {}),
   });
-  if (input.footer?.trim()) components.push({ type: "FOOTER", text: input.footer.trim().slice(0, 60) });
-  const buttons = (input.buttons || []).map((b) => b.trim()).filter(Boolean).slice(0, 3);
+  if (input.footer?.trim())
+    components.push({ type: "FOOTER", text: input.footer.trim().slice(0, 60) });
+  const buttons = (input.buttons || [])
+    .map((b) => b.trim())
+    .filter(Boolean)
+    .slice(0, 3);
   if (buttons.length > 0) {
-    components.push({ type: "BUTTONS", buttons: buttons.map((text) => ({ type: "QUICK_REPLY", text: text.slice(0, 25) })) });
+    components.push({
+      type: "BUTTONS",
+      buttons: buttons.map((text) => ({ type: "QUICK_REPLY", text: text.slice(0, 25) })),
+    });
   }
 
   const { wabaId, whatsappToken } = await getAppConfig();
-  if (!wabaId) return { ok: false, error: "Add your WhatsApp Business Account ID first (Admin → WhatsApp / Meta → Broadcasts)" };
+  if (!wabaId)
+    return {
+      ok: false,
+      error: "Add your WhatsApp Business Account ID first (Admin → WhatsApp / Meta → Broadcasts)",
+    };
 
   const res = await fetch(`https://graph.facebook.com/v21.0/${wabaId}/message_templates`, {
     method: "POST",
@@ -140,7 +173,11 @@ export async function createMetaTemplate(input: NewMetaTemplate): Promise<{ ok: 
     body: JSON.stringify({ name, language: input.language, category: input.category, components }),
   });
   const d = await res.json().catch(() => ({}));
-  if (!res.ok) return { ok: false, error: d?.error?.error_user_msg || d?.error?.message || "Meta rejected the template" };
+  if (!res.ok)
+    return {
+      ok: false,
+      error: d?.error?.error_user_msg || d?.error?.message || "Meta rejected the template",
+    };
 
   bustMetaTemplateCache();
   return { ok: true };

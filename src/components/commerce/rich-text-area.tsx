@@ -12,7 +12,13 @@ import { waToHtml } from "@/lib/whatsapp-format";
 
 type Marker = "*" | "_" | "~" | "```";
 
-export function RichTextArea({ value, onChange, rows = 6, maxLength, placeholder }: {
+export function RichTextArea({
+  value,
+  onChange,
+  rows = 6,
+  maxLength,
+  placeholder,
+}: {
   value: string;
   onChange: (v: string) => void;
   rows?: number;
@@ -56,7 +62,15 @@ export function RichTextArea({ value, onChange, rows = 6, maxLength, placeholder
       return;
     }
 
-    const body = selected || (marker === "```" ? "code" : marker === "*" ? "bold text" : marker === "_" ? "italic text" : "strikethrough");
+    const body =
+      selected ||
+      (marker === "```"
+        ? "code"
+        : marker === "*"
+          ? "bold text"
+          : marker === "_"
+            ? "italic text"
+            : "strikethrough");
     onChange(`${value.slice(0, s)}${marker}${body}${marker}${value.slice(e)}`);
     restore(s + len, s + len + body.length);
   };
@@ -72,16 +86,19 @@ export function RichTextArea({ value, onChange, rows = 6, maxLength, placeholder
     const block = value.slice(lineStart, lineEnd);
     const lines = block.split("\n");
 
-    const marked = kind === "ul"
-      ? lines.every((l) => /^\s*-\s+/.test(l) || !l.trim())
-      : lines.every((l) => /^\s*\d+[.)]\s+/.test(l) || !l.trim());
+    const marked =
+      kind === "ul"
+        ? lines.every((l) => /^\s*-\s+/.test(l) || !l.trim())
+        : lines.every((l) => /^\s*\d+[.)]\s+/.test(l) || !l.trim());
 
-    const next = lines.map((l, i) => {
-      if (!l.trim()) return l;
-      const bare = l.replace(/^\s*(?:[-•]\s+|\d+[.)]\s+)/, "");
-      if (marked) return bare;
-      return kind === "ul" ? `- ${bare}` : `${i + 1}. ${bare}`;
-    }).join("\n");
+    const next = lines
+      .map((l, i) => {
+        if (!l.trim()) return l;
+        const bare = l.replace(/^\s*(?:[-•]\s+|\d+[.)]\s+)/, "");
+        if (marked) return bare;
+        return kind === "ul" ? `- ${bare}` : `${i + 1}. ${bare}`;
+      })
+      .join("\n");
 
     onChange(value.slice(0, lineStart) + next + value.slice(lineEnd));
     restore(lineStart, lineStart + next.length);
@@ -90,8 +107,13 @@ export function RichTextArea({ value, onChange, rows = 6, maxLength, placeholder
   const onKeyDown = (ev: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (!(ev.ctrlKey || ev.metaKey)) return;
     const k = ev.key.toLowerCase();
-    if (k === "b") { ev.preventDefault(); wrap("*"); }
-    else if (k === "i") { ev.preventDefault(); wrap("_"); }
+    if (k === "b") {
+      ev.preventDefault();
+      wrap("*");
+    } else if (k === "i") {
+      ev.preventDefault();
+      wrap("_");
+    }
   };
 
   const html = React.useMemo(() => waToHtml(value), [value]);
@@ -99,19 +121,39 @@ export function RichTextArea({ value, onChange, rows = 6, maxLength, placeholder
   return (
     <div className="overflow-hidden rounded-xl border dark:border-[#222d34]">
       <div className="flex flex-wrap items-center gap-0.5 border-b bg-black/2 px-1.5 py-1 dark:border-[#222d34] dark:bg-white/3">
-        <ToolBtn onClick={() => wrap("*")} title="Bold (Ctrl+B)" disabled={preview}><Bold className="h-3.5 w-3.5" /></ToolBtn>
-        <ToolBtn onClick={() => wrap("_")} title="Italic (Ctrl+I)" disabled={preview}><Italic className="h-3.5 w-3.5" /></ToolBtn>
-        <ToolBtn onClick={() => wrap("~")} title="Strikethrough" disabled={preview}><Strikethrough className="h-3.5 w-3.5" /></ToolBtn>
-        <ToolBtn onClick={() => wrap("```")} title="Monospace" disabled={preview}><Code className="h-3.5 w-3.5" /></ToolBtn>
+        <ToolBtn onClick={() => wrap("*")} title="Bold (Ctrl+B)" disabled={preview}>
+          <Bold className="h-3.5 w-3.5" />
+        </ToolBtn>
+        <ToolBtn onClick={() => wrap("_")} title="Italic (Ctrl+I)" disabled={preview}>
+          <Italic className="h-3.5 w-3.5" />
+        </ToolBtn>
+        <ToolBtn onClick={() => wrap("~")} title="Strikethrough" disabled={preview}>
+          <Strikethrough className="h-3.5 w-3.5" />
+        </ToolBtn>
+        <ToolBtn onClick={() => wrap("```")} title="Monospace" disabled={preview}>
+          <Code className="h-3.5 w-3.5" />
+        </ToolBtn>
         <span className="mx-1 h-4 w-px bg-black/10 dark:bg-white/10" />
-        <ToolBtn onClick={() => prefixLines("ul")} title="Bullet list" disabled={preview}><List className="h-3.5 w-3.5" /></ToolBtn>
-        <ToolBtn onClick={() => prefixLines("ol")} title="Numbered list" disabled={preview}><ListOrdered className="h-3.5 w-3.5" /></ToolBtn>
+        <ToolBtn onClick={() => prefixLines("ul")} title="Bullet list" disabled={preview}>
+          <List className="h-3.5 w-3.5" />
+        </ToolBtn>
+        <ToolBtn onClick={() => prefixLines("ol")} title="Numbered list" disabled={preview}>
+          <ListOrdered className="h-3.5 w-3.5" />
+        </ToolBtn>
         <button
           type="button"
           onClick={() => setPreview((p) => !p)}
           className="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium text-muted-foreground transition hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10"
         >
-          {preview ? <><Pencil className="h-3 w-3" /> Edit</> : <><Eye className="h-3 w-3" /> Preview</>}
+          {preview ? (
+            <>
+              <Pencil className="h-3 w-3" /> Edit
+            </>
+          ) : (
+            <>
+              <Eye className="h-3 w-3" /> Preview
+            </>
+          )}
         </button>
       </div>
 
@@ -142,8 +184,16 @@ export function RichTextArea({ value, onChange, rows = 6, maxLength, placeholder
   );
 }
 
-function ToolBtn({ onClick, title, disabled, children }: {
-  onClick: () => void; title: string; disabled?: boolean; children: React.ReactNode;
+function ToolBtn({
+  onClick,
+  title,
+  disabled,
+  children,
+}: {
+  onClick: () => void;
+  title: string;
+  disabled?: boolean;
+  children: React.ReactNode;
 }) {
   return (
     <button

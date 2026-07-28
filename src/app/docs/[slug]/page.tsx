@@ -9,9 +9,11 @@ export function generateStaticParams() {
   return DOCS.map((d) => ({ slug: d.slug }));
 }
 
-export async function generateMetadata(
-  { params }: { params: Promise<{ slug: string }> },
-): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
   const { slug } = await params;
   const page = docBySlug(slug);
   if (!page) return { title: "Not found" };
@@ -20,7 +22,12 @@ export async function generateMetadata(
     description: page.summary,
     alternates: { canonical: `/docs/${page.slug}` },
     robots: { index: true, follow: true },
-    openGraph: { title: page.title, description: page.summary, url: `/docs/${page.slug}`, type: "article" },
+    openGraph: {
+      title: page.title,
+      description: page.summary,
+      url: `/docs/${page.slug}`,
+      type: "article",
+    },
   };
 }
 

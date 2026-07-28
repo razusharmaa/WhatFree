@@ -3,7 +3,11 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/server/db/mongo";
 import { isAuthed } from "@/server/auth/session";
 import { limitOr429 } from "@/server/security/rate-limit";
-import { sendTemplateMessage, logTemplateSend, type SavedTemplate } from "@/server/whatsapp/templates";
+import {
+  sendTemplateMessage,
+  logTemplateSend,
+  type SavedTemplate,
+} from "@/server/whatsapp/templates";
 
 // Sends a saved template (text or an already-hosted image) to a number.
 // The actual send + logging is shared with the AI's template-sending feature
@@ -13,12 +17,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
   const limited = await limitOr429(req, "send", 40, 60_000);
   if (limited) return limited;
   const { phone } = await ctx.params;
-  if (phone.replace(/[^\d]/g, "").length < 8) return NextResponse.json({ error: "invalid number" }, { status: 400 });
+  if (phone.replace(/[^\d]/g, "").length < 8)
+    return NextResponse.json({ error: "invalid number" }, { status: 400 });
   const { templateId } = (await req.json()) as { templateId?: string };
-  if (!templateId || !ObjectId.isValid(templateId)) return NextResponse.json({ error: "invalid template" }, { status: 400 });
+  if (!templateId || !ObjectId.isValid(templateId))
+    return NextResponse.json({ error: "invalid template" }, { status: 400 });
 
   const db = await getDb();
-  const tpl = (await db.collection("wa_templates").findOne({ _id: new ObjectId(templateId) })) as unknown as SavedTemplate | null;
+  const tpl = (await db
+    .collection("wa_templates")
+    .findOne({ _id: new ObjectId(templateId) })) as unknown as SavedTemplate | null;
   if (!tpl) return NextResponse.json({ error: "template not found" }, { status: 404 });
 
   const r = await sendTemplateMessage(phone, tpl);

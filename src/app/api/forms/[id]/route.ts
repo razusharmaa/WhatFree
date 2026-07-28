@@ -7,7 +7,10 @@ export const dynamic = "force-dynamic";
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   if (!(await requireRole("editor"))) {
-    return NextResponse.json({ error: "Only editors and admins can manage forms" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Only editors and admins can manage forms" },
+      { status: 403 },
+    );
   }
   const off = await formsOffResponse();
   if (off) return off;
@@ -19,7 +22,10 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 
 export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   if (!(await requireRole("editor"))) {
-    return NextResponse.json({ error: "Only editors and admins can manage forms" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Only editors and admins can manage forms" },
+      { status: 403 },
+    );
   }
   const off = await formsOffResponse();
   if (off) return off;

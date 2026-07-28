@@ -56,9 +56,17 @@ export type AppConfig = {
 };
 
 const SECRET_FIELDS: (keyof AppConfig)[] = [
-  "adminPassword", "whatsappToken", "waVerifyToken", "metaAppSecret",
-  "cloudinaryApiKey", "cloudinaryApiSecret", "vapidPrivateKey", "internalApiKey",
-  "googleClientSecret", "workerKey", "aiApiKey",
+  "adminPassword",
+  "whatsappToken",
+  "waVerifyToken",
+  "metaAppSecret",
+  "cloudinaryApiKey",
+  "cloudinaryApiSecret",
+  "vapidPrivateKey",
+  "internalApiKey",
+  "googleClientSecret",
+  "workerKey",
+  "aiApiKey",
 ];
 
 // env fallbacks — generic defaults only (no brand-specific values)
@@ -110,19 +118,29 @@ const KEYS = Object.keys(ENV) as (keyof AppConfig)[];
 // ---- encryption ----
 // Key derives from CONFIG_ENC_KEY if set (so you can rotate your MongoDB URI
 // without losing saved secrets), otherwise from MONGODB_URI (zero-config default).
-const encKey = crypto.createHash("sha256")
+const encKey = crypto
+  .createHash("sha256")
   .update(process.env.CONFIG_ENC_KEY || process.env.MONGODB_URI || "insecure-dev-key")
   .digest();
 
 if (!process.env.CONFIG_ENC_KEY) {
-  console.warn("[config] CONFIG_ENC_KEY is not set — stored secrets are encrypted with a key derived from MONGODB_URI. Set CONFIG_ENC_KEY to decouple at-rest encryption from the connection string.");
+  console.warn(
+    "[config] CONFIG_ENC_KEY is not set — stored secrets are encrypted with a key derived from MONGODB_URI. Set CONFIG_ENC_KEY to decouple at-rest encryption from the connection string.",
+  );
 }
 function enc(v: string): string {
   if (!v) return "";
   const iv = crypto.randomBytes(12);
   const c = crypto.createCipheriv("aes-256-gcm", encKey, iv);
   const ct = Buffer.concat([c.update(v, "utf8"), c.final()]);
-  return "enc:" + iv.toString("base64") + ":" + c.getAuthTag().toString("base64") + ":" + ct.toString("base64");
+  return (
+    "enc:" +
+    iv.toString("base64") +
+    ":" +
+    c.getAuthTag().toString("base64") +
+    ":" +
+    ct.toString("base64")
+  );
 }
 function dec(v: string): string {
   if (!v || !v.startsWith("enc:")) return v || "";
@@ -131,7 +149,9 @@ function dec(v: string): string {
     const d = crypto.createDecipheriv("aes-256-gcm", encKey, Buffer.from(iv, "base64"));
     d.setAuthTag(Buffer.from(tag, "base64"));
     return Buffer.concat([d.update(Buffer.from(ct, "base64")), d.final()]).toString("utf8");
-  } catch { return ""; }
+  } catch {
+    return "";
+  }
 }
 
 // ---- cached read ----
@@ -143,9 +163,14 @@ export async function getAppConfig(): Promise<AppConfig> {
   let saved: Partial<Record<keyof AppConfig, string>> = {};
   try {
     const db = await getDb();
-    const doc = (await db.collection("wa_config").findOne({ _id: "app" as never })) as Record<string, string> | null;
+    const doc = (await db.collection("wa_config").findOne({ _id: "app" as never })) as Record<
+      string,
+      string
+    > | null;
     if (doc) saved = doc;
-  } catch { /* DB unreachable — fall back to env */ }
+  } catch {
+    /* DB unreachable — fall back to env */
+  }
 
   const cfg = {} as AppConfig;
   for (const k of KEYS) {
@@ -157,7 +182,9 @@ export async function getAppConfig(): Promise<AppConfig> {
   return cfg;
 }
 
-export function bustConfigCache() { cache = null; }
+export function bustConfigCache() {
+  cache = null;
+}
 
 // ---- write (admin only; caller must check auth) ----
 export async function saveAppConfig(patch: Partial<Record<keyof AppConfig, string>>) {
@@ -169,7 +196,9 @@ export async function saveAppConfig(patch: Partial<Record<keyof AppConfig, strin
   }
   if (Object.keys(set).length === 0) return;
   const db = await getDb();
-  await db.collection("wa_config").updateOne({ _id: "app" as never }, { $set: set }, { upsert: true });
+  await db
+    .collection("wa_config")
+    .updateOne({ _id: "app" as never }, { $set: set }, { upsert: true });
   bustConfigCache();
 }
 

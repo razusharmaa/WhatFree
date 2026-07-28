@@ -9,15 +9,35 @@
 // written server-side by the action being audited and there is no edit path.
 import * as React from "react";
 import {
-  ShieldCheck, Search, Loader2, Trash2, Download, Upload, Megaphone,
-  Users, Settings2, ToggleRight, Package, ClipboardList, CalendarClock,
-  KeyRound, UserMinus, ChevronLeft, ChevronRight, Info, AlertTriangle,
+  ShieldCheck,
+  Search,
+  Loader2,
+  Trash2,
+  Download,
+  Upload,
+  Megaphone,
+  Users,
+  Settings2,
+  ToggleRight,
+  Package,
+  ClipboardList,
+  CalendarClock,
+  KeyRound,
+  UserMinus,
+  ChevronLeft,
+  ChevronRight,
+  Info,
+  AlertTriangle,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
 import { CARD, FIELD, FIELD_TRIGGER } from "@/components/admin/admin-ui";
 import { cn } from "@/lib/utils";
@@ -25,15 +45,24 @@ import { useQuery } from "@tanstack/react-query";
 import { apiGet, qs } from "@/lib/api-client";
 
 type Entry = {
-  id: string; action: string; label: string; category: string;
+  id: string;
+  action: string;
+  label: string;
+  category: string;
   severity: "info" | "warn" | "critical";
-  actor: string; actorName: string; target: string; detail: string;
-  ip: string; createdAt: string;
+  actor: string;
+  actorName: string;
+  target: string;
+  detail: string;
+  ip: string;
+  createdAt: string;
 };
 type Payload = {
-  entries: Entry[]; total: number;
+  entries: Entry[];
+  total: number;
   actors: { actor: string; name: string }[];
-  categories: string[]; retentionDays: number;
+  categories: string[];
+  retentionDays: number;
 };
 
 const ICON: Record<string, React.ReactNode> = {
@@ -90,7 +119,13 @@ function when(iso: string): string {
 }
 
 function initials(name: string): string {
-  return (name || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+  return (name || "?")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
 }
 
 export function AuditManager() {
@@ -108,9 +143,18 @@ export function AuditManager() {
 
   // Changing a filter resets to page 0. Done in the handlers rather than an
   // effect, so there is never a render where page and filter disagree.
-  const pickCategory = (v: string | null) => { setCategory(v ?? "all"); setPage(0); };
-  const pickActor = (v: string | null) => { setActor(v ?? "all"); setPage(0); };
-  const pickQ = (v: string) => { setQ(v); setPage(0); };
+  const pickCategory = (v: string | null) => {
+    setCategory(v ?? "all");
+    setPage(0);
+  };
+  const pickActor = (v: string | null) => {
+    setActor(v ?? "all");
+    setPage(0);
+  };
+  const pickQ = (v: string) => {
+    setQ(v);
+    setPage(0);
+  };
 
   // The query key IS the filter state, so an out-of-order response can never
   // overwrite a newer one, paging back to a seen page is instant from cache,
@@ -118,7 +162,10 @@ export function AuditManager() {
   const { data, isPending, error } = useQuery({
     queryKey: ["audit", category, actor, debouncedQ, page],
     queryFn: ({ signal }) =>
-      apiGet<Payload>(`/api/audit${qs({ category, actor, q: debouncedQ, page, per: PER })}`, signal),
+      apiGet<Payload>(
+        `/api/audit${qs({ category, actor, q: debouncedQ, page, per: PER })}`,
+        signal,
+      ),
     placeholderData: (prev) => prev, // keep the old page visible while the next loads
   });
 
@@ -146,9 +193,13 @@ export function AuditManager() {
         <p className="mt-4 flex items-start gap-2 rounded-xl bg-[#f0f2f5] p-3 text-[13px] text-muted-foreground dark:bg-[#202c33]">
           <Info className="mt-px h-4 w-4 shrink-0" />
           <span>
-            Entries are written automatically and can&apos;t be edited or deleted from the app.
-            They are kept for <strong className="font-medium text-foreground">{data?.retentionDays ?? 90} days</strong>,
-            then removed automatically. Settings changes record which fields changed — never their values.
+            Entries are written automatically and can&apos;t be edited or deleted from the app. They
+            are kept for{" "}
+            <strong className="font-medium text-foreground">
+              {data?.retentionDays ?? 90} days
+            </strong>
+            , then removed automatically. Settings changes record which fields changed — never their
+            values.
           </span>
         </p>
       </div>
@@ -171,7 +222,11 @@ export function AuditManager() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All activity</SelectItem>
-              {(data?.categories || []).map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+              {(data?.categories || []).map((c) => (
+                <SelectItem key={c} value={c}>
+                  {c}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <Select value={actor} onValueChange={pickActor}>
@@ -181,7 +236,9 @@ export function AuditManager() {
             <SelectContent>
               <SelectItem value="all">Anyone</SelectItem>
               {(data?.actors || []).map((a) => (
-                <SelectItem key={a.actor} value={a.actor}>{a.name || a.actor}</SelectItem>
+                <SelectItem key={a.actor} value={a.actor}>
+                  {a.name || a.actor}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -224,8 +281,16 @@ export function AuditManager() {
               const sev = SEV[e.severity] || SEV.info;
               return (
                 <li key={e.id} className="relative flex gap-3 py-3.5 pl-4 pr-4 sm:gap-3.5 sm:pl-5">
-                  <span className={cn("absolute left-0 top-0 h-full w-0.75", sev.rule)} aria-hidden />
-                  <span className={cn("mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl", sev.icon)}>
+                  <span
+                    className={cn("absolute left-0 top-0 h-full w-0.75", sev.rule)}
+                    aria-hidden
+                  />
+                  <span
+                    className={cn(
+                      "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl",
+                      sev.icon,
+                    )}
+                  >
                     {ICON[e.action] || <ClipboardList className="h-4 w-4" />}
                   </span>
 
@@ -233,13 +298,21 @@ export function AuditManager() {
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="text-[14.5px] font-medium">{e.label}</span>
                       {e.target && (
-                        <Badge variant="outline" className={cn("h-5 rounded-md px-1.5 font-mono text-[11.5px]", sev.chip)}>
+                        <Badge
+                          variant="outline"
+                          className={cn("h-5 rounded-md px-1.5 font-mono text-[11.5px]", sev.chip)}
+                        >
                           {e.target}
                         </Badge>
                       )}
                     </div>
                     {e.detail && (
-                      <p className="mt-0.5 truncate text-[13px] text-muted-foreground" title={e.detail}>{e.detail}</p>
+                      <p
+                        className="mt-0.5 truncate text-[13px] text-muted-foreground"
+                        title={e.detail}
+                      >
+                        {e.detail}
+                      </p>
                     )}
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground">
                       <span className="flex items-center gap-1.5">
@@ -249,8 +322,15 @@ export function AuditManager() {
                         <span className="font-medium text-foreground/80">{e.actorName}</span>
                       </span>
                       <span aria-hidden>·</span>
-                      <time dateTime={e.createdAt} title={new Date(e.createdAt).toLocaleString()}>{when(e.createdAt)}</time>
-                      {e.ip && <><span aria-hidden>·</span><span className="font-mono">{e.ip}</span></>}
+                      <time dateTime={e.createdAt} title={new Date(e.createdAt).toLocaleString()}>
+                        {when(e.createdAt)}
+                      </time>
+                      {e.ip && (
+                        <>
+                          <span aria-hidden>·</span>
+                          <span className="font-mono">{e.ip}</span>
+                        </>
+                      )}
                     </div>
                   </div>
                 </li>
@@ -268,14 +348,20 @@ export function AuditManager() {
           </p>
           <div className="flex gap-2">
             <Button
-              variant="outline" size="sm" className="h-9 rounded-lg"
-              disabled={page === 0 || loading} onClick={() => setPage((p) => Math.max(p - 1, 0))}
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-lg"
+              disabled={page === 0 || loading}
+              onClick={() => setPage((p) => Math.max(p - 1, 0))}
             >
               <ChevronLeft className="h-4 w-4" /> Previous
             </Button>
             <Button
-              variant="outline" size="sm" className="h-9 rounded-lg"
-              disabled={page + 1 >= pages || loading} onClick={() => setPage((p) => p + 1)}
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-lg"
+              disabled={page + 1 >= pages || loading}
+              onClick={() => setPage((p) => p + 1)}
             >
               Next <ChevronRight className="h-4 w-4" />
             </Button>

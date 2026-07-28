@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { isAuthed } from "@/server/auth/session";
 import { requireRole } from "@/server/auth/session";
 import {
-  listAllMetaTemplates, listApprovedMetaTemplates, createMetaTemplate, deleteMetaTemplate,
+  listAllMetaTemplates,
+  listApprovedMetaTemplates,
+  createMetaTemplate,
+  deleteMetaTemplate,
   type NewMetaTemplate,
 } from "@/server/whatsapp/meta-templates";
 
@@ -13,7 +16,8 @@ import {
 export async function GET(req: Request) {
   const all = new URL(req.url).searchParams.get("all") === "1";
   if (all) {
-    if (!(await requireRole("editor"))) return NextResponse.json({ error: "forbidden — editor role needed" }, { status: 403 });
+    if (!(await requireRole("editor")))
+      return NextResponse.json({ error: "forbidden — editor role needed" }, { status: 403 });
     // Always bypass the cache here — this listing exists to track approval
     // status, and its Refresh button must actually refresh. (The cache still
     // shields the much hotter approved-only path below.)
@@ -29,10 +33,14 @@ export async function GET(req: Request) {
 
 // Create + submit a new template for Meta's review (#38).
 export async function POST(req: Request) {
-  if (!(await requireRole("editor"))) return NextResponse.json({ error: "forbidden — editor role needed" }, { status: 403 });
+  if (!(await requireRole("editor")))
+    return NextResponse.json({ error: "forbidden — editor role needed" }, { status: 403 });
   const body = (await req.json().catch(() => ({}))) as Partial<NewMetaTemplate>;
   if (!body.name || !body.language || !body.category || !body.body) {
-    return NextResponse.json({ error: "Name, language, category and body are all required" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Name, language, category and body are all required" },
+      { status: 400 },
+    );
   }
   const result = await createMetaTemplate(body as NewMetaTemplate);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
@@ -41,7 +49,8 @@ export async function POST(req: Request) {
 
 // Delete/withdraw a template.
 export async function DELETE(req: Request) {
-  if (!(await requireRole("editor"))) return NextResponse.json({ error: "forbidden — editor role needed" }, { status: 403 });
+  if (!(await requireRole("editor")))
+    return NextResponse.json({ error: "forbidden — editor role needed" }, { status: 403 });
   const name = new URL(req.url).searchParams.get("name") || "";
   if (!name) return NextResponse.json({ error: "Template name required" }, { status: 400 });
   const result = await deleteMetaTemplate(name);
