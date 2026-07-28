@@ -1,0 +1,229 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  /* WhatsApp/iPhone-style native font: SF Pro on Apple, Roboto on Android, Segoe UI on Windows */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
+  --background: oklch(1 0 0);
+  --foreground: #111b21;
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: #667781;
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.625rem;
+  /* WhatsApp-themed admin sidebar — hover/active use the same subtle neutral
+     background as the inbox chat list (not a green tint) */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #111b21;
+  --sidebar-primary: #00a884;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f0f2f5;
+  --sidebar-accent-foreground: #111b21;
+  --sidebar-border: #e9edef;
+  --sidebar-ring: #00a884;
+}
+
+.dark {
+  --background: #111b21;
+  --foreground: #e9edef;
+  --card: #202c33;
+  --card-foreground: #e9edef;
+  --popover: #233138;
+  --popover-foreground: #e9edef;
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: #2a3942;
+  --secondary-foreground: #e9edef;
+  --muted: #2a3942;
+  --muted-foreground: #8696a0;
+  --accent: #2a3942;
+  --accent-foreground: #e9edef;
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: #222d34;
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  /* WhatsApp-themed admin sidebar (dark) — subtle neutral hover like the inbox */
+  --sidebar: #111b21;
+  --sidebar-foreground: #e9edef;
+  --sidebar-primary: #00a884;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #202c33;
+  --sidebar-accent-foreground: #e9edef;
+  --sidebar-border: #222d34;
+  --sidebar-ring: #00a884;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+/* WhatsApp-like message entry + chat transitions */
+@keyframes msgIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.msg-in { animation: msgIn 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
+
+@keyframes chatIn {
+  from { opacity: 0; transform: translateX(12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.chat-in { animation: chatIn 0.22s ease-out; }
+
+/* ============ WhatsApp Business skin ============ */
+
+/* The signature doodle wallpaper (subtle, tiled) */
+.wa-wallpaper {
+  background-color: #efeae2;
+  background-size: 360px 360px;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='360' height='360'><g fill='none' stroke='%23000000' stroke-opacity='0.045' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='42' cy='48' r='13'/><path d='M37 48h10M42 43v10'/><path d='M126 34l6 12 13 2-9 9 2 13-12-6-12 6 2-13-9-9 13-2z'/><path d='M236 58c8-11 25-2 17 10l-17 15-17-15c-8-12 9-21 17-10z'/><path d='M310 40q10-16 20 0t20 0'/><path d='M52 148q12-18 24 0t24 0'/><circle cx='170' cy='142' r='15'/><path d='M163 140a7 7 0 0014 0M165 136h.1M175 136h.1'/><rect x='258' y='134' width='34' height='24' rx='4'/><path d='M266 134v-5h18v5'/><circle cx='275' cy='146' r='6'/><path d='M60 252v-30l24-7v30'/><circle cx='53' cy='254' r='7'/><circle cx='77' cy='247' r='7'/><path d='M160 240c-16 0-16 22 0 22h44c18 0 18-24 2-24-2-11-18-13-24-4'/><path d='M280 240c0-13 28-13 28 0 0 11-11 9-11 17'/><circle cx='297' cy='266' r='1.6'/><path d='M40 322h30l-6-10h-18z'/><circle cx='150' cy='318' r='12'/><path d='M150 310v8l6 4'/><path d='M250 310l16 16M266 310l-16 16'/></g></svg>");
+}
+.dark .wa-wallpaper {
+  background-color: #0b141a;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='360' height='360'><g fill='none' stroke='%23ffffff' stroke-opacity='0.032' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='42' cy='48' r='13'/><path d='M37 48h10M42 43v10'/><path d='M126 34l6 12 13 2-9 9 2 13-12-6-12 6 2-13-9-9 13-2z'/><path d='M236 58c8-11 25-2 17 10l-17 15-17-15c-8-12 9-21 17-10z'/><path d='M310 40q10-16 20 0t20 0'/><path d='M52 148q12-18 24 0t24 0'/><circle cx='170' cy='142' r='15'/><path d='M163 140a7 7 0 0014 0M165 136h.1M175 136h.1'/><rect x='258' y='134' width='34' height='24' rx='4'/><path d='M266 134v-5h18v5'/><circle cx='275' cy='146' r='6'/><path d='M60 252v-30l24-7v30'/><circle cx='53' cy='254' r='7'/><circle cx='77' cy='247' r='7'/><path d='M160 240c-16 0-16 22 0 22h44c18 0 18-24 2-24-2-11-18-13-24-4'/><path d='M280 240c0-13 28-13 28 0 0 11-11 9-11 17'/><circle cx='297' cy='266' r='1.6'/><path d='M40 322h30l-6-10h-18z'/><circle cx='150' cy='318' r='12'/><path d='M150 310v8l6 4'/><path d='M250 310l16 16M266 310l-16 16'/></g></svg>");
+}
+
+/* Typing indicator (three pulsing dots, like WhatsApp) */
+.typing-dots { display: inline-flex; gap: 4px; align-items: center; height: 12px; }
+.typing-dots i {
+  width: 7px; height: 7px; border-radius: 9999px; background: #8696a0; display: block;
+  animation: typingBlink 1.2s infinite;
+}
+.typing-dots i:nth-child(2) { animation-delay: 0.2s; }
+.typing-dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes typingBlink {
+  0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-3px); }
+}
+
+/* Unread badge pop */
+@keyframes badgePop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.badge-pop { animation: badgePop 0.18s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+/* Hide the scrollbar entirely (filter chip rows etc.) */
+.scrollbar-none { scrollbar-width: none; -ms-overflow-style: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+
+/* Row entry animation (contacts list etc.) — subtle rise + fade, staggered via
+   inline animation-delay. Respects reduced-motion. */
+@keyframes row-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.row-in { animation: row-in 0.28s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .row-in { animation: none; }
+}
+
+/* Search-jump highlight: the found message pulses green then fades (WhatsApp-style). */
+@keyframes msg-flash {
+  0%, 35% { background: rgba(0, 168, 132, 0.28); }
+  100% { background: transparent; }
+}
+.msg-flash { animation: msg-flash 1.6s ease both; border-radius: 10px; }
+
+/* WhatsApp-thin scrollbars */
+* { scrollbar-width: thin; scrollbar-color: rgba(0, 0, 0, 0.2) transparent; }
+.dark * { scrollbar-color: rgba(255, 255, 255, 0.16) transparent; }
+*::-webkit-scrollbar { width: 6px; height: 6px; }
+*::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.2); border-radius: 3px; }
+.dark *::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); }
+*::-webkit-scrollbar-track { background: transparent; }
+
+/* Rendered product descriptions (WhatsApp markup -> HTML via lib/whatsapp-format).
+   Tailwind's preflight strips list styling, so restore it here — these rules are
+   scoped to .wa-rich so nothing else is affected. */
+.wa-rich p { margin: 0 0 0.6em; }
+.wa-rich p:last-child { margin-bottom: 0; }
+.wa-rich ul,
+.wa-rich ol { margin: 0 0 0.6em; padding-left: 1.35em; }
+.wa-rich ul:last-child,
+.wa-rich ol:last-child { margin-bottom: 0; }
+.wa-rich ul { list-style: disc; }
+.wa-rich ol { list-style: decimal; }
+.wa-rich li { margin: 0.15em 0; }
+.wa-rich strong { font-weight: 600; }
+.wa-rich code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+  background: rgba(0, 0, 0, 0.06);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+.dark .wa-rich code { background: rgba(255, 255, 255, 0.1); }

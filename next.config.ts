@@ -1,0 +1,38 @@
+import type { NextConfig } from "next";
+
+// Defense-in-depth response headers applied to every route.
+// CSP is intentionally pragmatic: Next.js injects inline bootstrap scripts, so
+// 'unsafe-inline' is required for script/style; images allow Cloudinary + data/blob;
+// connect allows the WhatsApp Graph API. In DEV, React/Turbopack need
+// 'unsafe-eval' and websockets (HMR) — those are never applied in production.
+const isDev = process.env.NODE_ENV !== "production";
+
+const CSP = [
+  "default-src 'self'",
+  "img-src 'self' https://res.cloudinary.com data: blob:",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  `connect-src 'self' https://graph.facebook.com${isDev ? " ws: wss:" : ""}`,
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: CSP },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // microphone=(self): the inbox records voice notes; camera/geolocation stay blocked.
+  { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+];
+
+const nextConfig: NextConfig = {
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
+};
+
+export default nextConfig;

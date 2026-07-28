@@ -1,0 +1,87 @@
+"use client";
+
+// Small confirmation dialogs used by the inbox orchestrator. Presentational —
+// they hold no state of their own; the shell owns the open flag and the action.
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { LogOut, Trash2 } from "lucide-react";
+
+/** A reusable confirm prompt. Open when `state` is set; the shell owns that state. */
+export function ConfirmDialog({ state, onOpenChange }: {
+  state: { title: string; message: string; confirmLabel?: string; destructive?: boolean; onConfirm: () => void } | null;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog open={!!state} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>{state?.title}</DialogTitle>
+          <DialogDescription>{state?.message}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button
+            variant={state?.destructive ? "destructive" : "default"}
+            className={state?.destructive ? "gap-1.5" : "gap-1.5 bg-[#00a884] hover:bg-[#008f72]"}
+            onClick={() => { state?.onConfirm(); onOpenChange(false); }}
+          >
+            {state?.destructive && <Trash2 className="h-4 w-4" />} {state?.confirmLabel || "Confirm"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Confirm signing out of the inbox. */
+export function LogoutDialog({ open, onOpenChange, onConfirm }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Log out of the inbox?</DialogTitle>
+          <DialogDescription>
+            You&apos;ll need your password or fingerprint to get back in.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="destructive" onClick={onConfirm} className="gap-1.5">
+            <LogOut className="h-4 w-4" /> Log out
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Confirm permanently deleting the open conversation. */
+export function DeleteChatDialog({ open, onOpenChange, chatName, onConfirm }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  chatName: string;
+  onConfirm: () => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Delete this conversation?</DialogTitle>
+          <DialogDescription>
+            All messages with {chatName} will be permanently removed. This cannot be undone.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="destructive" onClick={onConfirm} className="gap-1.5">
+            <Trash2 className="h-4 w-4" /> Delete
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

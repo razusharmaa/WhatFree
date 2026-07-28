@@ -1,0 +1,29 @@
+import { NextResponse } from "next/server";
+import { ObjectId } from "mongodb";
+import { getDb } from "@/server/db/mongo";
+import { isAuthed } from "@/server/auth/session";
+import { limitOr429 } from "@/server/security/rate-limit";
+import { sendTemplateMessage, logTemplateSend, type SavedTemplate } from "@/server/whatsapp/templates";
+
+// Sends a saved template (text or an already-hosted image) to a number.
+// The actual send + logging is shared with the AI's template-sending feature
+// (server/whatsapp/templates.ts) so a template behaves identically either way.
+export async function POST(req: Request, ctx: { params: Promise<{ phone: string }> }) {
+  if (!(await isAuthed())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const limited = await limitOr429(req, "send", 40, 60_000);
+  if (limited) return limited;
+  const { phone } = await ctx.params;
+  if (phone.replace(/[^\d]/g, "").length < 8) return NextResponse.json({ error: "invalid number" }, { status: 400 });
+  const { templateId } = (await req.json()) as { templateId?: string };
+  if (!templateId || !ObjectId.isValid(templateId)) return NextResponse.json({ error: "invalid template" }, { status: 400 });
+
+  const db = await getDb();
+  const tpl = (await db.collection("wa_templates").findOne({ _id: new ObjectId(templateId) })) as unknown as SavedTemplate | null;
+  if (!tpl) return NextResponse.json({ error: "template not found" }, { status: 404 });
+
+  const r = await sendTemplateMessage(phone, tpl);
+  if (!r.ok) return NextResponse.json({ error: r.error }, { status: 502 });
+
+  await logTemplateSend(phone, tpl, r.wamid, true, "admin");
+  return NextResponse.json({ ok: true });
+}
