@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Lock, Loader2, ShieldCheck, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,81 +22,139 @@ export default function LoginPage() {
 }
 
 function LoginForm() {
-  const router = useRouter();
   const params = useSearchParams();
   const [username, setUsername] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [confirm, setConfirm] = React.useState("");
-  const [error, setError] = React.useState("");
+  const [error, setError] = React.useState(() => {
+    const err = params.get("error");
+    if (err === "CredentialsSignin") return "Wrong username or password.";
+    if (err) return "This Google account isn't authorized. Ask an admin to add your email.";
+    return "";
+  });
   const [loading, setLoading] = React.useState(false);
   const [appName, setAppName] = React.useState("WhatFree");
   const [googleOn, setGoogleOn] = React.useState(false);
   // undefined = checking; false = first-run (no account yet); true = normal login
   const [configured, setConfigured] = React.useState<boolean | undefined>(undefined);
+  // Refs read the real DOM value on submit — browsers often autofill inputs
+  // without firing React's onChange until a user gesture.
+  const usernameRef = React.useRef<HTMLInputElement>(null);
+  const passwordRef = React.useRef<HTMLInputElement>(null);
+  const confirmRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
-    // NextAuth sends ?error=... on a failed OAuth (e.g. unapproved email)
-    if (params.get("error"))
-      setError("This Google account isn't authorized. Ask an admin to add your email.");
-    fetch("/api/app-info")
-      .then((r) => r.json())
+    fetch("/api/app-info", { signal: AbortSignal.timeout(8000) })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("app-info failed"))))
       .then((d) => {
         setConfigured(!!d.configured);
         setGoogleOn(!!d.googleOn);
         if (d.appName) setAppName(d.appName);
       })
       .catch(() => setConfigured(true));
-  }, [params]);
+  }, []);
 
   const isSetup = configured === false;
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (loading) return;
     setError("");
-    if (!username.trim()) return setError("Username required");
+
+    const rawUser = (usernameRef.current?.value ?? username).trim();
+    const rawPass = passwordRef.current?.value ?? password;
+    const rawConfirm = confirmRef.current?.value ?? confirm;
+    if (rawUser !== username) setUsername(rawUser);
+    if (rawPass !== password) setPassword(rawPass);
+    if (rawConfirm !== confirm) setConfirm(rawConfirm);
+
+    if (!rawUser) return setError("Username required");
+    if (!rawPass) return setError("Password required");
     if (isSetup) {
-      if (password.length < 8) return setError("Password must be at least 8 characters");
-      if (password !== confirm) return setError("Passwords don't match");
+      if (rawPass.length < 8) return setError("Password must be at least 8 characters");
+      if (rawPass !== rawConfirm) return setError("Passwords don't match");
     }
+
     setLoading(true);
-    const res = await signIn("credentials", {
-      username: username.trim(),
-      password,
-      redirect: false,
-    });
-    if (res?.ok && !res.error) {
-      router.replace("/");
-      return;
-    }
-    if (isSetup) {
-      setLoading(false);
-      setError("Could not create account");
-      return;
-    }
-    // Failed sign-in: check whether we're rate-limited to give a specific reason.
+    let navigated = false;
     try {
-      const s = await (
-        await fetch("/api/auth-status", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username: username.trim() }),
-        })
-      ).json();
+      // Bound signIn with a timeout so a hung or non-JSON auth response can
+      // never leave the login button spinning indefinitely.
+      const res = await Promise.race([
+        signIn("credentials", {
+          username: rawUser,
+          password: rawPass,
+          callbackUrl: "/",
+          redirect: false,
+        }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("Sign-in timed out. Please try again.")), 15_000),
+        ),
+      ]);
+
+      if (res?.ok && !res.error) {
+        // Confirm the session cookie actually landed before navigating; avoids
+        // soft-redirecting to "/" only to bounce back to "/login" with loading=true.
+        const check = await fetch("/api/me", {
+          cache: "no-store",
+          signal: AbortSignal.timeout(5000),
+        }).catch(() => null);
+        if (check?.ok) {
+          navigated = true;
+          window.location.assign("/");
+          // Fallback: if navigation is cancelled, don't stay stuck spinning.
+          setTimeout(() => setLoading(false), 4000);
+          return;
+        }
+      }
+
+      if (res?.error === "MissingCSRF") {
+        setError("Security token refreshed — please tap Sign in again.");
+        return;
+      }
+
+      if (isSetup) {
+        setError("Could not create account");
+        return;
+      }
+
+      // Failed sign-in: check whether we're rate-limited to give a specific reason.
+      try {
+        const s = await (
+          await fetch("/api/auth-status", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username: rawUser }),
+            signal: AbortSignal.timeout(5000),
+          })
+        ).json();
+        setError(
+          s?.locked
+            ? `Too many attempts. Please wait about ${s.retryMinutes} minute${s.retryMinutes === 1 ? "" : "s"} and try again.`
+            : "Wrong username or password. If this account is disabled, ask an admin.",
+        );
+      } catch {
+        setError("Wrong username or password.");
+      }
+    } catch (err) {
       setError(
-        s?.locked
-          ? `Too many attempts. Please wait about ${s.retryMinutes} minute${s.retryMinutes === 1 ? "" : "s"} and try again.`
-          : "Wrong username or password. If this account is disabled, ask an admin.",
+        err instanceof Error && err.message ? err.message : "Sign-in failed. Please try again.",
       );
-    } catch {
-      setError("Wrong username or password.");
+    } finally {
+      if (!navigated) setLoading(false);
     }
-    setLoading(false);
   };
 
   const google = async () => {
+    if (loading) return;
     setError("");
     setLoading(true);
-    await signIn("google", { callbackUrl: "/" });
+    try {
+      await signIn("google", { callbackUrl: "/" });
+    } catch {
+      setError("Could not start Google sign-in. Please try again.");
+      setLoading(false);
+    }
   };
 
   return (
@@ -132,6 +190,9 @@ function LoginForm() {
             <div className="relative">
               <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
+                ref={usernameRef}
+                id="login-username"
+                name="username"
                 type="text"
                 placeholder={isSetup ? "Choose a username" : "Username"}
                 value={username}
@@ -145,6 +206,9 @@ function LoginForm() {
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
+                ref={passwordRef}
+                id="login-password"
+                name="password"
                 type="password"
                 placeholder={isSetup ? "Create a password (min 8 chars)" : "Password"}
                 value={password}
@@ -158,10 +222,14 @@ function LoginForm() {
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
+                  ref={confirmRef}
+                  id="login-confirm"
+                  name="confirm"
                   type="password"
                   placeholder="Confirm password"
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
+                  autoComplete="new-password"
                   className="h-12 rounded-xl pl-9"
                 />
               </div>
@@ -171,7 +239,7 @@ function LoginForm() {
 
             <Button
               type="submit"
-              disabled={loading || !password}
+              disabled={loading}
               className="h-12 w-full rounded-xl bg-[#008069] text-white hover:bg-[#00695c]"
             >
               {loading ? (

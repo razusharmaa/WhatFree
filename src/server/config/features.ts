@@ -9,6 +9,10 @@ import { getAppConfig } from "@/server/config/app-config";
 // Anything other than the literal "false" counts as ON, which keeps existing
 // installs working unchanged when a new switch is introduced.
 
+export async function isAiAutoReplyOn(): Promise<boolean> {
+  return (await getAppConfig()).aiAutoReplyOn !== "false";
+}
+
 export async function isCommerceOn(): Promise<boolean> {
   return (await getAppConfig()).commerceOn !== "false";
 }

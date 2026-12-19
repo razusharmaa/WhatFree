@@ -163,7 +163,9 @@ export async function POST(req: Request) {
   // WhatsApp token, Cloudinary secret, AI key and VAPID private key, and an
   // audit log is exactly the wrong place for any of them.
   const keys = Object.keys(body);
-  const moduleToggles = keys.filter((k) => /^(commerce|forms|growth|booking)On$/.test(k));
+  const moduleToggles = keys.filter((k) =>
+    /^(commerce|forms|growth|booking|aiAutoReply)On$/.test(k),
+  );
   if (moduleToggles.length) {
     await logAudit("feature.toggle", {
       target: moduleToggles.map((k) => k.replace(/On$/, "")).join(", "),

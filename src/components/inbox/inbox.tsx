@@ -6,6 +6,17 @@ import { useThemeMode } from "@/lib/theme";
 import { toast } from "sonner";
 import { Ban, Settings2, ArrowRight } from "lucide-react";
 import { loadChatsCache, saveChatsCache, loadMsgsCache, saveMsgsCache } from "@/lib/chat-cache";
+import {
+  subscribeDevicePush,
+  unsubscribeDevicePush,
+  syncDevicePush,
+  isSoundEnabled,
+  setSoundEnabled,
+  unlockNotificationAudio,
+  playNotificationSound,
+  showLocalNotification,
+  updateAppBadge,
+} from "@/lib/notifications";
 import { ChatSidebar } from "@/components/inbox/chat-sidebar";
 import { ConversationHeader } from "@/components/inbox/conversation-header";
 import { MessageList } from "@/components/inbox/message-list";
@@ -110,6 +121,8 @@ export function Inbox() {
   const [sending, setSending] = React.useState(false);
   const [preview, setPreview] = React.useState<string | null>(null);
   const [aiEnabled, setAiEnabled] = React.useState(true);
+  // Global master switch (Admin → Overview / Features). False forces AI off across every chat.
+  const [aiGlobalOn, setAiGlobalOn] = React.useState(true);
   // Service E composer flags — the AI menu only renders when Admin → AI provider
   // has actually turned one of these on (and a key is set); off by default so a
   // fresh install shows nothing extra.
@@ -150,6 +163,10 @@ export function Inbox() {
   const [logoutOpen, setLogoutOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [notify, setNotify] = React.useState(false);
+  const [soundOn, setSoundOn] = React.useState(true);
+  const notifyRef = React.useRef(false);
+  notifyRef.current = notify;
+  const seenInboundRef = React.useRef<Set<string>>(new Set());
   // message actions
   const [replyTo, setReplyTo] = React.useState<Msg | null>(null);
   const [msgMenu, setMsgMenu] = React.useState<Msg | null>(null);
@@ -389,6 +406,7 @@ export function Inbox() {
           document.title = d.appName;
         }
         setNeedsSetup(d?.coreConfigured === false);
+        setAiGlobalOn(d?.aiAutoReplyOn !== false);
         setCopilotEnabled(!!d.aiCopilotOn);
         setCommerceOn(!!d.commerceOn);
         setBookingOn(!!d.bookingOn);
@@ -402,17 +420,97 @@ export function Inbox() {
         if (d?.role) setMe({ username: d.username, name: d.name || "", role: d.role });
       })
       .catch(() => {});
-    // "on" = this device has an active push subscription (not just permission)
+    // Sync push subscription (repairs stale keys after VAPID rotation) + sound pref.
+    syncDevicePush()
+      .then((on) => {
+        setNotify(on);
+        setSoundOn(isSoundEnabled());
+      })
+      .catch(() => {});
+    const stopAudioUnlock = unlockNotificationAudio();
+
+    // Service worker -> open tab bridge: push arrives or user taps an OS notification.
+    const onSwMessage = (ev: MessageEvent) => {
+      const data = ev.data as { type?: string; phone?: string } | null;
+      if (!data?.type) return;
+      if (data.type === "wa-push") {
+        loadChats();
+        if (data.phone && activeRef.current === data.phone) loadMessages(data.phone);
+      } else if (data.type === "open-chat" && data.phone) {
+        if (!activeRef.current) window.history.pushState({ inChat: true }, "");
+        setActive(data.phone);
+        setSearch("");
+        setHits([]);
+      }
+    };
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker
-        .getRegistration("/sw.js")
-        .then((reg) => reg?.pushManager.getSubscription())
-        .then((sub) => setNotify(!!sub))
-        .catch(() => {});
+      navigator.serviceWorker.addEventListener("message", onSwMessage);
     }
+
+    // Real-time SSE stream for instant inbound messages (<10ms same-instance, <=1.5s multi-instance).
+    let es: EventSource | null = null;
+    if (typeof EventSource !== "undefined") {
+      es = new EventSource("/api/events");
+      es.addEventListener("inbound", (ev) => {
+        try {
+          const msg = JSON.parse((ev as MessageEvent).data) as {
+            id?: string;
+            phone?: string;
+            name?: string;
+            text?: string;
+            muted?: boolean;
+          };
+          if (!msg.phone) return;
+          loadChats();
+          if (activeRef.current === msg.phone) loadMessages(msg.phone);
+
+          if (msg.id) {
+            if (seenInboundRef.current.has(msg.id)) return;
+            seenInboundRef.current.add(msg.id);
+            if (seenInboundRef.current.size > 100) {
+              const first = seenInboundRef.current.values().next().value;
+              if (first) seenInboundRef.current.delete(first);
+            }
+          }
+          if (msg.muted) return;
+
+          playNotificationSound();
+          const phone = msg.phone;
+          const sender = msg.name || "+" + phone;
+          const previewText = (msg.text || "New message").slice(0, 120);
+          if (phone !== activeRef.current || document.hidden) {
+            toast(sender, {
+              description: previewText,
+              action: {
+                label: "Open",
+                onClick: () => {
+                  if (!activeRef.current) window.history.pushState({ inChat: true }, "");
+                  setActive(phone);
+                  setSearch("");
+                  setHits([]);
+                },
+              },
+            });
+          }
+          if (document.hidden && !notifyRef.current) {
+            showLocalNotification(sender, previewText, phone).catch(() => {});
+          }
+        } catch {
+          /* ignore malformed event */
+        }
+      });
+    }
+
     const t = setInterval(loadChats, 5000);
-    return () => clearInterval(t);
-  }, [loadChats, loadTemplates]);
+    return () => {
+      clearInterval(t);
+      stopAudioUnlock();
+      es?.close();
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.removeEventListener("message", onSwMessage);
+      }
+    };
+  }, [loadChats, loadMessages, loadTemplates]);
 
   // Hardware/browser back closes the open chat instead of leaving the app.
   React.useEffect(() => {
@@ -629,64 +727,33 @@ export function Inbox() {
     else setActive(null);
   };
 
-  // Real web push: works even when the app/browser is closed (Android included —
-  // plain `new Notification()` doesn't exist on Android Chrome/Brave).
+  // Real web push: works even when the app/browser is closed (Android + iOS PWA).
   const enableNotify = async () => {
-    try {
-      if (
-        typeof Notification === "undefined" ||
-        !("serviceWorker" in navigator) ||
-        !("PushManager" in window)
-      ) {
-        return toast.error("Push not supported in this browser");
-      }
-      const p = await Notification.requestPermission();
-      if (p !== "granted") return toast.error("Notifications blocked in browser settings");
-      const reg = await navigator.serviceWorker.register("/sw.js");
-      await navigator.serviceWorker.ready;
-      const { key } = await (await fetch("/api/push/subscribe")).json();
-      if (!key) return toast.error("Push keys missing on the server");
-      let sub = await reg.pushManager.getSubscription();
-      if (!sub) {
-        const pad = "=".repeat((4 - (key.length % 4)) % 4);
-        const raw = atob((key + pad).replace(/-/g, "+").replace(/_/g, "/"));
-        sub = await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: Uint8Array.from([...raw].map((c) => c.charCodeAt(0))),
-        });
-      }
-      const res = await fetch("/api/push/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(sub.toJSON()),
-      });
-      if (!res.ok) throw new Error();
+    const res = await subscribeDevicePush();
+    if (res.ok) {
       setNotify(true);
-      toast.success("🔔 Notifications on — even when the app is closed");
-    } catch {
-      toast.error(
-        "Could not enable push. Brave users: turn on 'Use Google services for push messaging' in Brave settings, or use Chrome.",
-      );
+      toast.success("🔔 Instant notifications on — even when the app is closed");
+    } else {
+      toast.error(res.error || "Could not enable notifications");
     }
   };
 
   const disableNotify = async () => {
-    try {
-      const reg = await navigator.serviceWorker.getRegistration("/sw.js");
-      const sub = await reg?.pushManager.getSubscription();
-      if (sub) {
-        await fetch("/api/push/subscribe", {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ endpoint: sub.endpoint }),
-        });
-        await sub.unsubscribe();
-      }
+    const res = await unsubscribeDevicePush();
+    if (res.ok) {
       setNotify(false);
-      toast.success("🔕 Notifications off for this device");
-    } catch {
-      toast.error("Could not turn off notifications");
+      toast.success("🔕 Push notifications off for this device");
+    } else {
+      toast.error(res.error || "Could not turn off notifications");
     }
+  };
+
+  const toggleSound = () => {
+    const next = !soundOn;
+    setSoundOn(next);
+    setSoundEnabled(next);
+    if (next) playNotificationSound();
+    toast.success(next ? "🔊 Notification sound on" : "🔇 Notification sound muted");
   };
 
   const toggleAi = async () => {
@@ -1560,6 +1627,12 @@ export function Inbox() {
   });
   const activeChat = chats.find((c) => c.phone === active);
   const totalUnread = chats.reduce((a, c) => a + c.unread, 0);
+
+  // Live tab title + OS app icon badge count whenever unread changes.
+  React.useEffect(() => {
+    document.title = totalUnread > 0 ? `(${totalUnread}) ${brand.appName}` : brand.appName;
+    updateAppBadge(totalUnread);
+  }, [totalUnread, brand.appName]);
   // chip counters (computed over ALL chats, not the filtered view)
   const filterCounts = {
     mine: chats.filter(
@@ -1631,6 +1704,8 @@ export function Inbox() {
           onOpenChat={openChat}
           notify={notify}
           onToggleNotify={notify ? disableNotify : enableNotify}
+          soundOn={soundOn}
+          onToggleSound={toggleSound}
           themeMode={themeMode}
           onTheme={applyTheme}
           onNewChat={() => setNewChatOpen(true)}
@@ -1689,6 +1764,7 @@ export function Inbox() {
                 onOpenLabels={() => setChatLabelsOpen(true)}
                 onOpenProfile={() => setProfileOpen(true)}
                 aiEnabled={aiEnabled}
+                aiGlobalOff={!aiGlobalOn}
                 aiBusy={aiBusy}
                 onToggleAi={toggleAi}
                 searchOpen={chatSearchOpen}
@@ -1742,7 +1818,7 @@ export function Inbox() {
                 selected={selected}
                 onToggleSelect={toggleSelect}
                 initialIds={initialIdsRef.current}
-                aiEnabled={aiEnabled}
+                aiEnabled={aiGlobalOn && aiEnabled}
                 blocked={blocked}
                 chatKey={active || ""}
                 flashId={flashId}
@@ -1754,7 +1830,7 @@ export function Inbox() {
                 onSend={() => sendText()}
                 sending={sending}
                 blocked={blocked}
-                aiEnabled={aiEnabled}
+                aiEnabled={aiGlobalOn && aiEnabled}
                 noteMode={noteMode}
                 onToggleNoteMode={() => setNoteMode((v) => !v)}
                 onSendNote={sendNote}
@@ -1923,6 +1999,7 @@ export function Inbox() {
         open={aiOpen}
         onOpenChange={setAiOpen}
         ai={ai}
+        aiGlobalOff={!aiGlobalOn}
         onChange={setAi}
         testing={aiTesting}
         onTest={testAi}

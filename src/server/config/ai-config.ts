@@ -4,6 +4,7 @@ import { getAiProviderConfig, callDirectLlm } from "@/server/config/ai-provider"
 import { retrieveKnowledgeContext } from "@/server/inbox/knowledge";
 import { getAppConfig } from "@/server/config/app-config";
 import { listEnabledTemplates, findEnabledTemplateByShortcut } from "@/server/whatsapp/templates";
+import { logError } from "@/server/observability/logger";
 
 // AI reply integration — fully DB-configured so the inbox works standalone
 // (mode "off" = plain manual inbox) or wired to any AI backend without code edits.
@@ -62,14 +63,85 @@ export function sanitizeAiConfig(input: Partial<AiConfig>): AiConfig {
   };
 }
 
-// Calls the configured AI backend and returns the reply text ("" = no reply).
-// Sends a rich payload so any integration can read what it needs; accepts the
-// reply under output / reply / text / message, or a raw string body.
-export async function askAi(
+export type WebhookReplyResult = { ok: boolean; reply: string; error: string };
+
+/**
+ * Extract a customer-safe reply from an external AI webhook response.
+ * Rejects non-2xx statuses (e.g. n8n's 404 "The requested webhook ... is not
+ * registered"), JSON error envelopes, and HTML error pages so raw backend
+ * errors are never echoed to WhatsApp customers.
+ */
+export function extractWebhookReply(
+  ok: boolean,
+  status: number,
+  contentType: string,
+  rawBody: string,
+): WebhookReplyResult {
+  const ct = (contentType || "").toLowerCase();
+  const trimmed = String(rawBody || "").trim();
+
+  if (!ok) {
+    let detail = "";
+    if (ct.includes("application/json") || trimmed.startsWith("{")) {
+      try {
+        const d = JSON.parse(trimmed) as Record<string, unknown>;
+        const msg = d?.message ?? d?.error ?? d?.hint ?? "";
+        detail = typeof msg === "string" ? msg.trim() : "";
+      } catch {
+        /* ignore malformed error JSON */
+      }
+    }
+    if (!detail && trimmed && !/^<!doctype\s+html|^<html\b/i.test(trimmed)) {
+      detail = trimmed.slice(0, 200);
+    }
+    return {
+      ok: false,
+      reply: "",
+      error: detail ? `HTTP ${status}: ${detail}` : `Webhook returned HTTP ${status}`,
+    };
+  }
+
+  if (!trimmed) return { ok: false, reply: "", error: "Webhook returned an empty body" };
+
+  if (ct.includes("application/json") || trimmed.startsWith("{")) {
+    try {
+      const d = JSON.parse(trimmed) as Record<string, unknown>;
+      // Some proxies wrap errors in HTTP 200 JSON ({ code: 404, message } or { error }).
+      const explicitReply = d?.output ?? d?.reply ?? d?.text;
+      if (
+        explicitReply === undefined &&
+        (d?.error || (typeof d?.code === "number" && d.code >= 400))
+      ) {
+        const errMsg = String(d?.message || d?.error || `error code ${d?.code}`).trim();
+        return { ok: false, reply: "", error: errMsg };
+      }
+      const r = explicitReply ?? d?.message ?? "";
+      const reply = String(typeof r === "object" ? "" : r)
+        .trim()
+        .slice(0, 4000);
+      return reply
+        ? { ok: true, reply, error: "" }
+        : { ok: false, reply: "", error: "JSON response had no output/reply/text/message string" };
+    } catch {
+      if (ct.includes("application/json")) {
+        return { ok: false, reply: "", error: "Webhook returned invalid JSON" };
+      }
+    }
+  }
+
+  if (ct.includes("text/html") || /^<!doctype\s+html|^<html\b/i.test(trimmed)) {
+    return { ok: false, reply: "", error: "Webhook returned an HTML page instead of a reply" };
+  }
+
+  return { ok: true, reply: trimmed.slice(0, 4000), error: "" };
+}
+
+/** Call an external n8n/custom webhook and return structured result + error details. */
+export async function callAiWebhook(
   cfg: AiConfig,
   payload: { from: string; name: string; text: string; wamid: string },
-): Promise<string> {
-  if (cfg.mode === "off" || !cfg.url) return "";
+): Promise<WebhookReplyResult> {
+  if (cfg.mode === "off" || !cfg.url) return { ok: false, reply: "", error: "AI webhook is off" };
   try {
     const res = await fetch(cfg.url, {
       method: "POST",
@@ -81,17 +153,35 @@ export async function askAi(
       signal: AbortSignal.timeout(cfg.timeoutMs),
     });
     const ct = res.headers.get("content-type") || "";
-    if (ct.includes("application/json")) {
-      const d = await res.json().catch(() => ({}));
-      const r = d?.output ?? d?.reply ?? d?.text ?? d?.message ?? "";
-      return String(typeof r === "object" ? "" : r).trim();
-    }
-    return String(await res.text().catch(() => ""))
-      .trim()
-      .slice(0, 4000);
-  } catch {
-    return ""; // caller decides whether to send the fallback
+    const raw = await res.text().catch(() => "");
+    return extractWebhookReply(res.ok, res.status, ct, raw);
+  } catch (e) {
+    const err = e as { name?: string; message?: string };
+    return {
+      ok: false,
+      reply: "",
+      error:
+        err?.name === "TimeoutError"
+          ? "Webhook request timed out"
+          : err?.message || "Could not reach webhook",
+    };
   }
+}
+
+// Calls the configured AI backend and returns the reply text ("" = no reply).
+// Sends a rich payload so any integration can read what it needs; accepts the
+// reply under output / reply / text / message, or a raw plain-text body.
+export async function askAi(
+  cfg: AiConfig,
+  payload: { from: string; name: string; text: string; wamid: string },
+): Promise<string> {
+  const result = await callAiWebhook(cfg, payload);
+  if (!result.ok && cfg.mode !== "off" && cfg.url) {
+    logError("ai-webhook", "external AI webhook failed", new Error(result.error), {
+      mode: cfg.mode,
+    });
+  }
+  return result.ok ? result.reply : "";
 }
 
 // Sentinel the model is instructed to reply with — and ONLY this — when it

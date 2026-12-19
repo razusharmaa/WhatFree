@@ -20,6 +20,7 @@ export function AiDialog({
   open,
   onOpenChange,
   ai,
+  aiGlobalOff,
   onChange,
   testing,
   onTest,
@@ -29,6 +30,7 @@ export function AiDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   ai: AiCfg | null;
+  aiGlobalOff?: boolean;
   onChange: (cfg: AiCfg) => void;
   testing: boolean;
   onTest: () => void;
@@ -44,6 +46,15 @@ export function AiDialog({
             Connect any AI backend, or turn it off for a fully manual inbox. No code needed.
           </DialogDescription>
         </DialogHeader>
+        {aiGlobalOff && (
+          <div className="rounded-xl border border-amber-400/50 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/30 dark:text-amber-200">
+            <b>AI auto-reply is currently forced OFF globally</b> in{" "}
+            <Link href="/admin" className="underline">
+              Admin dashboard
+            </Link>
+            . Re-enable it there when you want automated replies to resume.
+          </div>
+        )}
         {!ai ? (
           <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>
         ) : (

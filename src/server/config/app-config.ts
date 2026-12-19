@@ -50,6 +50,7 @@ export type AppConfig = {
   // NOTE: these default to ON, so they must store the literal "false" to switch
   // off — an empty string reads as "unset" and falls back to the env default
   // below, which would make the toggle impossible to turn off.
+  aiAutoReplyOn: string; // "false" force-disables AI auto-replies across ALL chats
   commerceOn: string; // "false" hides products/orders/storefront everywhere
   formsOn: string; // "false" disables chat forms + appointment booking
   growthOn: string; // "false" disables tracked links, QR codes and the website widget
@@ -108,6 +109,7 @@ const ENV: Record<keyof AppConfig, string> = {
   aiTemplatesOn: "",
   aiMemoryOn: "",
   aiMemoryTurns: "",
+  aiAutoReplyOn: process.env.AI_AUTO_REPLY_ON || "true",
   commerceOn: process.env.COMMERCE_ON || "true",
   formsOn: process.env.FORMS_ON || "true",
   growthOn: process.env.GROWTH_ON || "true",

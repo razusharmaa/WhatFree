@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/server/db/mongo";
 import { requireRole } from "@/server/auth/session";
-import { getAiConfig, sanitizeAiConfig, askAi, askDirectAi } from "@/server/config/ai-config";
+import {
+  getAiConfig,
+  sanitizeAiConfig,
+  callAiWebhook,
+  askDirectAi,
+} from "@/server/config/ai-config";
 
 export const dynamic = "force-dynamic";
 
@@ -48,12 +53,13 @@ export async function POST(req: Request) {
           });
     }
     if (!cfg.url) return NextResponse.json({ ok: false, error: "Enter a webhook URL first" });
-    const reply = await askAi(cfg, sample);
-    return reply
-      ? NextResponse.json({ ok: true, reply })
+    const result = await callAiWebhook(cfg, sample);
+    return result.ok
+      ? NextResponse.json({ ok: true, reply: result.reply })
       : NextResponse.json({
           ok: false,
           error:
+            result.error ||
             "No reply — check the URL, auth, and that it returns { output } (or reply/text/message).",
         });
   }

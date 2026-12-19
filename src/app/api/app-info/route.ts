@@ -38,6 +38,8 @@ export async function GET() {
           // The operator's own second language for the composer's translate menu.
           // Blank = only "Translate to English" is offered.
           aiTranslateLanguage: cfg.aiTranslateLanguage || "",
+          // Global AI auto-reply master switch (Admin → Overview / Features).
+          aiAutoReplyOn: cfg.aiAutoReplyOn !== "false",
           // Module switch (Admin → Features): hides products/orders across the UI.
           commerceOn: cfg.commerceOn !== "false",
           // Only true when booking could actually work — the composer hides the

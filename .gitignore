@@ -38,6 +38,10 @@ yarn-error.log*
 # Local planning notes, not part of the public project
 ROADMAP.md
 
+# Local graphify knowledge graph output
+graphify-out/
+.graphify/
+
 # vercel
 .vercel
 

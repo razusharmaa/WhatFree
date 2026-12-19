@@ -34,6 +34,8 @@ import {
   BarChart3,
   BellOff,
   Bell,
+  Volume2,
+  VolumeX,
   MonitorSmartphone,
   Sun,
   Moon,
@@ -240,6 +242,8 @@ export function ChatSidebar({
   onOpenChat,
   notify,
   onToggleNotify,
+  soundOn,
+  onToggleSound,
   themeMode,
   onTheme,
   onNewChat,
@@ -275,6 +279,8 @@ export function ChatSidebar({
   commerceOn: boolean;
   notify: boolean;
   onToggleNotify: () => void;
+  soundOn: boolean;
+  onToggleSound: () => void;
   themeMode: ThemeMode;
   onTheme: (m: ThemeMode) => void;
   onNewChat: () => void;
@@ -305,6 +311,24 @@ export function ChatSidebar({
           </h1>
           {businessNumber && <p className="text-[11px] text-white/75">{businessNumber}</p>}
         </div>
+        <button
+          onClick={onToggleNotify}
+          title={
+            notify
+              ? "Instant push notifications ON (click to turn off)"
+              : "Enable instant push notifications"
+          }
+          aria-label={notify ? "Disable push notifications" : "Enable push notifications"}
+          className="relative rounded-full p-2 transition hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+        >
+          {notify ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5 opacity-80" />}
+          {!notify && (
+            <span
+              aria-hidden
+              className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-300 ring-2 ring-[#008069] dark:ring-[#202c33]"
+            />
+          )}
+        </button>
         <button
           onClick={onNewChat}
           title="New chat"
@@ -423,8 +447,12 @@ export function ChatSidebar({
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="w-52">
                 <DropdownMenuCheckboxItem checked={notify} onCheckedChange={() => onToggleNotify()}>
-                  {notify ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}{" "}
-                  Notifications
+                  {notify ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />} Push
+                  notifications
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem checked={soundOn} onCheckedChange={() => onToggleSound()}>
+                  {soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}{" "}
+                  Notification sound
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuSeparator />
                 {/* The label must live INSIDE the radio group — Base UI's

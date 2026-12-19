@@ -6,9 +6,7 @@
 //
 // The route handler (app/api/wa-webhook/route.ts) is a thin adapter over this module.
 import crypto from "crypto";
-import webpush from "web-push";
 import { ObjectId } from "mongodb";
-import type { Db } from "mongodb";
 import { getDb } from "@/server/db/mongo";
 import {
   sendTemplateMessage,
@@ -27,7 +25,7 @@ import {
   productUrl,
 } from "@/server/commerce/product-message";
 import { getBaseUrl } from "@/server/config/base-url";
-import { isCommerceOn, isFormsOn, isGrowthOn } from "@/server/config/features";
+import { isAiAutoReplyOn, isCommerceOn, isFormsOn, isGrowthOn } from "@/server/config/features";
 import { attributeAd, attributeFromText } from "@/server/growth/attribution";
 import { recordBillableConversation } from "@/server/analytics/billing";
 import { listForms, matchFormTrigger } from "@/server/forms/forms";
@@ -36,6 +34,7 @@ import { getBooking, matchesBookingTrigger } from "@/server/booking/booking";
 import { handleBookingTap, startBooking } from "@/server/booking/booking-engine";
 import { getAiConfig, askAi, askDirectAi } from "@/server/config/ai-config";
 import { getAppConfig } from "@/server/config/app-config";
+import { emitInboundEvent, sendPushNotification } from "@/server/notifications/notify";
 import { reopenOnInbound, autoRouteConversation } from "@/server/inbox/conversation";
 import {
   getAutomation,
@@ -222,38 +221,6 @@ export async function applyStatusEvents(statuses: StatusEvent[]): Promise<void> 
   } catch {
     /* never fail the webhook — Meta retries aggressively */
   }
-}
-
-/** Push notification to every enrolled device (fires even when the app is closed). */
-async function sendPush(db: Db, title: string, body: string) {
-  const cfg = await getAppConfig();
-  if (!cfg.vapidPublicKey || !cfg.vapidPrivateKey) return;
-  // Accept a plain email in settings and normalize to the mailto: form the push spec requires.
-  const rawContact = (cfg.webpushContact || "").trim();
-  const contact = !rawContact
-    ? "mailto:admin@example.com"
-    : rawContact.startsWith("mailto:")
-      ? rawContact
-      : `mailto:${rawContact}`;
-  webpush.setVapidDetails(contact, cfg.vapidPublicKey, cfg.vapidPrivateKey);
-  // Capped: this runs per inbound message, and each sub is an outbound HTTP
-  // call. Dead endpoints self-prune on 404/410 below, so the real count is
-  // "devices the team registered" — the limit is just a blast-radius guard.
-  const subs = await db.collection("wa_push_subs").find({}).limit(200).toArray();
-  await Promise.all(
-    subs.map(async (s) => {
-      try {
-        await webpush.sendNotification(
-          { endpoint: s.endpoint, keys: s.keys },
-          JSON.stringify({ title, body: body.slice(0, 120), tag: "wa-" + title, url: "/" }),
-        );
-      } catch (e) {
-        const code = (e as { statusCode?: number })?.statusCode;
-        if (code === 404 || code === 410)
-          await db.collection("wa_push_subs").deleteOne({ endpoint: s.endpoint });
-      }
-    }),
-  );
 }
 
 /**
@@ -552,7 +519,8 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
   // First message ever from this number? (checked before inserting)
   const isFirstContact = !(await chats.findOne({ phone: from }, { projection: { _id: 1 } }));
 
-  await chats.insertOne({
+  const createdAtIso = new Date(now).toISOString();
+  const inserted = await chats.insertOne({
     phone: from,
     name,
     direction: "in",
@@ -562,24 +530,33 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
     ...(filename ? { filename } : {}),
     text: type === "other" ? "[unsupported message type]" : text,
     wamid,
-    createdAt: new Date(now).toISOString(),
+    createdAt: createdAtIso,
   });
 
   const settings = await db.collection("wa_settings").findOne({ phone: from });
+  const displayName = String(settings?.customName || name || "+" + from);
+  const previewText = type === "image" ? "📷 Photo" : text;
 
-  // Team workflow (Service A): a customer reply always re-opens the chat and
-  // wakes any snooze; brand-new/unowned chats get auto-assigned per the routing
-  // rules. Both are best-effort — never allowed to break message ingestion.
-  await reopenOnInbound(db, from).catch(() => {});
-  await autoRouteConversation(db, from, type === "text" ? text : "");
+  // Instant in-app alert (<10ms to open SSE clients on this instance).
+  emitInboundEvent({
+    id: String(inserted.insertedId),
+    phone: from,
+    name: displayName,
+    text: previewText,
+    muted: !!settings?.muted,
+    createdAt: createdAtIso,
+  });
 
-  if (!settings?.muted) {
-    await sendPush(
-      db,
-      settings?.customName || name || "+" + from,
-      type === "image" ? "📷 Photo" : text,
-    ).catch(() => {});
-  }
+  // Fire high-urgency push in parallel with workflow updates so devices wake immediately.
+  await Promise.all([
+    reopenOnInbound(db, from).catch(() => {}),
+    autoRouteConversation(db, from, type === "text" ? text : "").catch(() => {}),
+    !settings?.muted
+      ? sendPushNotification(db, { title: displayName, body: previewText, phone: from }).catch(
+          () => {},
+        )
+      : Promise.resolve(),
+  ]);
 
   // ---- Growth attribution (Service I, #53/#54) ---------------------------
   // Runs before any auto-reply so the source is recorded even if the customer
@@ -791,11 +768,12 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
           { upsert: true },
         );
       await autoRouteConversation(db, from, text); // owner via routing rules / round-robin
-      await sendPush(
-        db,
-        "🙋 Agent requested",
-        `${settings?.customName || name || "+" + from} wants to talk to a human`,
-      ).catch(() => {});
+      await sendPushNotification(db, {
+        title: "🙋 Agent requested",
+        body: `${settings?.customName || name || "+" + from} wants to talk to a human`,
+        phone: from,
+        tag: `wa-handoff-${from}`,
+      }).catch(() => {});
       const h = await sendText(from, auto.handoff.reply);
       await chats.insertOne({
         phone: from,
@@ -842,8 +820,9 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
     }
   }
 
-  // AI off for this chat: away message outside business hours (max once / 12h), then stop.
-  if (settings?.aiEnabled === false) {
+  // AI off (globally forced off from Admin, or off for this chat): away message
+  // outside business hours (max once / 12h), then stop.
+  if (!(await isAiAutoReplyOn()) || settings?.aiEnabled === false) {
     if (config?.awayOn && config?.awayText) {
       const tz = String(config.timezone || appCfg.timezone || "UTC");
       const npt = new Intl.DateTimeFormat("en-GB", {

@@ -301,8 +301,35 @@ export function AiProviderManager() {
     );
   }
 
+  const aiGlobalOff = cfg.displayVal("aiAutoReplyOn") === "false";
+
   return (
     <div className="mx-auto max-w-3xl space-y-5">
+      {aiGlobalOff && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/50 bg-amber-50 p-4 dark:border-amber-500/35 dark:bg-amber-950/25">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+              AI auto-reply is forced OFF globally
+            </p>
+            <p className="text-xs text-amber-800/80 dark:text-amber-300/80">
+              No automated AI replies will be sent to any customer until you re-enable it.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={cfg.savingKey === "aiAutoReplyOn"}
+            onClick={async () => {
+              if (await cfg.savePatch({ aiAutoReplyOn: "true" })) {
+                toast.success("AI auto-reply re-enabled");
+              }
+            }}
+          >
+            Turn back ON
+          </Button>
+        </div>
+      )}
+
       {/* shared key */}
       <div className={`${CARD} p-5 md:p-6`}>
         <div className="mb-1 flex items-center gap-2">

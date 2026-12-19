@@ -88,6 +88,7 @@ export function ConversationHeader({
   onOpenLabels,
   onOpenProfile,
   aiEnabled,
+  aiGlobalOff,
   aiBusy,
   onToggleAi,
   searchOpen,
@@ -133,6 +134,7 @@ export function ConversationHeader({
   onOpenLabels: () => void;
   onOpenProfile: () => void;
   aiEnabled: boolean;
+  aiGlobalOff?: boolean;
   aiBusy: boolean;
   onToggleAi: () => void;
   // in-chat search (WhatsApp-style header bar)
@@ -473,18 +475,26 @@ export function ConversationHeader({
 
       <button
         onClick={onToggleAi}
-        disabled={aiBusy || blocked}
-        title={aiEnabled ? "AI replying — tap OFF" : "AI off — tap ON"}
-        className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${aiEnabled && !blocked ? "bg-[#00a884]/15 text-[#008069] hover:bg-[#00a884]/25 dark:text-[#25d366]" : "bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-300"}`}
+        disabled={aiBusy || blocked || aiGlobalOff}
+        title={
+          aiGlobalOff
+            ? "AI auto-reply is forced OFF globally in Admin dashboard"
+            : aiEnabled
+              ? "AI replying — tap OFF"
+              : "AI off — tap ON"
+        }
+        className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${aiEnabled && !blocked && !aiGlobalOff ? "bg-[#00a884]/15 text-[#008069] hover:bg-[#00a884]/25 dark:text-[#25d366]" : "bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-300"}`}
       >
         {aiBusy ? (
           <Loader2 className="h-4 w-4 animate-spin" />
-        ) : aiEnabled && !blocked ? (
+        ) : aiEnabled && !blocked && !aiGlobalOff ? (
           <Bot className="h-4 w-4" />
         ) : (
           <Power className="h-4 w-4" />
         )}
-        <span className="hidden sm:inline">AI {aiEnabled && !blocked ? "ON" : "OFF"}</span>
+        <span className="hidden sm:inline">
+          {aiGlobalOff ? "AI OFF (Global)" : `AI ${aiEnabled && !blocked ? "ON" : "OFF"}`}
+        </span>
       </button>
       <DropdownMenu>
         <DropdownMenuTrigger className="rounded-full p-2 hover:bg-black/5" aria-label="Chat menu">

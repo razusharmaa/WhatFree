@@ -1,9 +1,12 @@
 "use client";
 
-// Admin landing: a setup checklist that links to each section (with a live
-// "configured?" tick from the shared config) plus the one manual Meta-webhook step.
+// Admin landing: master AI kill switch, setup checklist that links to each
+// section (with a live "configured?" tick from the shared config), plus the
+// one manual Meta-webhook step.
 import Link from "next/link";
-import { CheckCircle2, Circle } from "lucide-react";
+import { toast } from "sonner";
+import { Bot, CheckCircle2, Circle, Power } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { CARD } from "@/components/admin/admin-ui";
 import { useConfig } from "@/components/admin/config-provider";
@@ -40,8 +43,73 @@ const CHECK: { title: string; href: string; key: string; desc: string }[] = [
 export function Overview() {
   const cfg = useConfig();
   const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const aiOn = cfg.displayVal("aiAutoReplyOn") !== "false";
+  const aiSaving = cfg.savingKey === "aiAutoReplyOn";
+
+  const toggleGlobalAi = async (next: boolean) => {
+    const ok = await cfg.savePatch({ aiAutoReplyOn: next ? "true" : "false" });
+    if (ok) {
+      toast.success(
+        next
+          ? "AI auto-reply enabled — chats follow their individual AI toggles"
+          : "AI auto-reply forced OFF for all chats",
+      );
+    }
+  };
+
   return (
     <div className="space-y-5">
+      <div
+        className={cn(
+          CARD,
+          "p-5 sm:p-6",
+          !aiOn &&
+            "border-amber-400/50 bg-amber-50/70 dark:border-amber-500/35 dark:bg-amber-950/20",
+        )}
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <span
+              className={cn(
+                "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
+                aiOn
+                  ? "bg-[#00a884]/15 text-[#008069] dark:text-[#25d366]"
+                  : "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+              )}
+            >
+              {aiOn ? <Bot className="h-4.5 w-4.5" /> : <Power className="h-4.5 w-4.5" />}
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-[15px] font-semibold tracking-tight">AI auto-reply</p>
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                    aiOn
+                      ? "bg-[#00a884]/15 text-[#008069] dark:text-[#25d366]"
+                      : "bg-amber-500/20 text-amber-800 dark:text-amber-300",
+                  )}
+                >
+                  {aiOn ? "Active" : "Forced OFF globally"}
+                </span>
+              </div>
+              <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+                {aiOn
+                  ? "Master switch across every chat. Turn this off to immediately stop all AI auto-replies (n8n, custom webhook, and Direct LLM) without turning off each chat one by one."
+                  : "All AI auto-replies are stopped across every chat. Customers still arrive in the inbox for manual replies; per-chat AI settings are preserved."}
+              </p>
+            </div>
+          </div>
+          <Switch
+            checked={aiOn}
+            disabled={!cfg.ready || aiSaving}
+            onCheckedChange={(v) => toggleGlobalAi(!!v)}
+            aria-label="Toggle AI auto-reply globally"
+            className="mt-1 shrink-0 data-checked:bg-[#00a884]"
+          />
+        </div>
+      </div>
+
       <div className={cn(CARD, "p-5 sm:p-6")}>
         <p className="mb-3 text-[15px] font-semibold tracking-tight">Setup</p>
         <div className="grid gap-0.5">

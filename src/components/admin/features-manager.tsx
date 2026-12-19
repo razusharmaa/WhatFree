@@ -10,11 +10,19 @@ import * as React from "react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Loader2, ShoppingBag, MessageSquare, ClipboardList, QrCode, Info } from "lucide-react";
+import {
+  Loader2,
+  ShoppingBag,
+  MessageSquare,
+  ClipboardList,
+  QrCode,
+  Info,
+  Bot,
+} from "lucide-react";
 import { CARD, PRIMARY_BTN } from "@/components/admin/admin-ui";
 import { useConfig } from "@/components/admin/config-provider";
 
-const KEYS = ["commerceOn", "formsOn", "growthOn"];
+const KEYS = ["aiAutoReplyOn", "commerceOn", "formsOn", "growthOn"];
 
 export function FeaturesManager() {
   const cfg = useConfig();
@@ -39,9 +47,16 @@ export function FeaturesManager() {
           <ModuleRow
             icon={<MessageSquare className="h-4.5 w-4.5" />}
             title="Team inbox"
-            desc="Chats, assignment, templates, broadcasts, automation and AI. This is the core product."
+            desc="Chats, assignment, templates, broadcasts and manual replies. This is the core product."
             checked
             locked
+          />
+          <ModuleRow
+            icon={<Bot className="h-4.5 w-4.5" />}
+            title="AI auto-reply"
+            desc="Global master switch for automated AI replies (n8n, custom webhook, and Direct LLM). Off immediately stops AI on every chat at once without editing chats one by one; away messages and manual replies still work."
+            checked={isOn("aiAutoReplyOn")}
+            onChange={(v) => setOn("aiAutoReplyOn", v)}
           />
           <ModuleRow
             icon={<ShoppingBag className="h-4.5 w-4.5" />}

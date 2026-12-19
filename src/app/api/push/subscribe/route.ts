@@ -1,32 +1,60 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/server/db/mongo";
 import { isAuthed } from "@/server/auth/session";
-import { getAppConfig } from "@/server/config/app-config";
+import { ensureVapidKeys, sendPushNotification } from "@/server/notifications/notify";
 
-// Returns the VAPID public key and stores push subscriptions.
+export const dynamic = "force-dynamic";
+
+// Returns the VAPID public key (auto-generating keys once if unset) and
+// the count of currently enrolled devices.
 export async function GET() {
   if (!(await isAuthed())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { vapidPublicKey } = await getAppConfig();
-  return NextResponse.json({ key: vapidPublicKey });
+  const [{ publicKey }, db] = await Promise.all([ensureVapidKeys(), getDb()]);
+  const count = await db.collection("wa_push_subs").countDocuments();
+  return NextResponse.json({ key: publicKey, count });
 }
 
 export async function POST(req: Request) {
   if (!(await isAuthed())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const sub = (await req.json().catch(() => null)) as {
+  const body = (await req.json().catch(() => null)) as {
+    action?: string;
     endpoint?: string;
     keys?: { p256dh?: string; auth?: string };
   } | null;
-  if (!sub?.endpoint || !sub.keys?.p256dh || !sub.keys?.auth) {
+
+  const db = await getDb();
+
+  // Diagnostic test push (used by Admin → Notifications and Inbox verification).
+  if (body?.action === "test") {
+    const result = await sendPushNotification(db, {
+      title: "Instant notifications active",
+      body: "Test alert — new WhatsApp customer messages will appear immediately.",
+      tag: "wa-test",
+      url: "/",
+    });
+    return NextResponse.json({ ok: result.sent > 0, ...result });
+  }
+
+  if (
+    !body?.endpoint ||
+    !/^https:\/\//i.test(body.endpoint) ||
+    !body.keys?.p256dh ||
+    !body.keys?.auth
+  ) {
     return NextResponse.json({ error: "invalid subscription" }, { status: 400 });
   }
-  const db = await getDb();
-  await db
-    .collection("wa_push_subs")
-    .updateOne(
-      { endpoint: sub.endpoint },
-      { $set: { endpoint: sub.endpoint, keys: sub.keys, updatedAt: new Date().toISOString() } },
-      { upsert: true },
-    );
+
+  await db.collection("wa_push_subs").updateOne(
+    { endpoint: body.endpoint },
+    {
+      $set: {
+        endpoint: body.endpoint,
+        keys: { p256dh: String(body.keys.p256dh), auth: String(body.keys.auth) },
+        updatedAt: new Date().toISOString(),
+      },
+    },
+    { upsert: true },
+  );
   return NextResponse.json({ ok: true });
 }
 

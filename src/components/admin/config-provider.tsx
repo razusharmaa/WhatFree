@@ -17,6 +17,7 @@ type Ctx = {
   setEdit: (k: string, v: string) => void;
   clearEdit: (k: string) => void;
   saveKeys: (keys: string[]) => Promise<void>;
+  savePatch: (patch: Record<string, string>) => Promise<boolean>;
   runTest: (kind: "whatsapp" | "cloudinary") => Promise<void>;
   genVapid: () => Promise<void>;
   savingKey: string; // first key of the form currently saving, or ""
@@ -95,6 +96,31 @@ export function ConfigProvider({
     }
   };
 
+  // Immediate single-action save (used by instant kill-switch toggles).
+  const savePatch = async (patch: Record<string, string>): Promise<boolean> => {
+    const firstKey = Object.keys(patch)[0];
+    if (!firstKey) return false;
+    setSavingKey(firstKey);
+    const res = await fetch("/api/admin-settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    setSavingKey("");
+    if (res.ok) {
+      await refresh();
+      setEdits((e) => {
+        const n = { ...e };
+        for (const k of Object.keys(patch)) delete n[k];
+        return n;
+      });
+      return true;
+    }
+    const d = await res.json().catch(() => ({}));
+    toast.error(d.error || "Save failed");
+    return false;
+  };
+
   const runTest = async (kind: "whatsapp" | "cloudinary") => {
     setTesting(kind);
     const res = await fetch("/api/admin-settings", {
@@ -132,6 +158,7 @@ export function ConfigProvider({
     setEdit,
     clearEdit,
     saveKeys,
+    savePatch,
     runTest,
     genVapid,
     savingKey,
