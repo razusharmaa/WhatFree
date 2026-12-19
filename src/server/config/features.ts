@@ -13,6 +13,10 @@ export async function isAiAutoReplyOn(): Promise<boolean> {
   return (await getAppConfig()).aiAutoReplyOn !== "false";
 }
 
+export async function isChargeGuardOn(): Promise<boolean> {
+  return (await getAppConfig()).chargeGuardOn !== "false";
+}
+
 export async function isCommerceOn(): Promise<boolean> {
   return (await getAppConfig()).commerceOn !== "false";
 }

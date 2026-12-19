@@ -18,11 +18,12 @@ import {
   QrCode,
   Info,
   Bot,
+  ShieldAlert,
 } from "lucide-react";
 import { CARD, PRIMARY_BTN } from "@/components/admin/admin-ui";
 import { useConfig } from "@/components/admin/config-provider";
 
-const KEYS = ["aiAutoReplyOn", "commerceOn", "formsOn", "growthOn"];
+const KEYS = ["aiAutoReplyOn", "chargeGuardOn", "commerceOn", "formsOn", "growthOn"];
 
 export function FeaturesManager() {
   const cfg = useConfig();
@@ -57,6 +58,13 @@ export function FeaturesManager() {
             desc="Global master switch for automated AI replies (n8n, custom webhook, and Direct LLM). Off immediately stops AI on every chat at once without editing chats one by one; away messages and manual replies still work."
             checked={isOn("aiAutoReplyOn")}
             onChange={(v) => setOn("aiAutoReplyOn", v)}
+          />
+          <ModuleRow
+            icon={<ShieldAlert className="h-4.5 w-4.5" />}
+            title="WhatsApp charge warning"
+            desc="Shows a confirmation modal whenever a send may incur Meta Cloud API charges (outside the 24-hour free customer window, paid Meta templates/broadcasts, or past the monthly free service tier). Offers a free 'Open in WhatsApp Business' button, Cancel, or explicit Force Send."
+            checked={isOn("chargeGuardOn")}
+            onChange={(v) => setOn("chargeGuardOn", v)}
           />
           <ModuleRow
             icon={<ShoppingBag className="h-4.5 w-4.5" />}

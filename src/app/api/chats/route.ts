@@ -6,6 +6,7 @@ import { tickDueScheduledMessages } from "@/server/whatsapp/scheduled";
 import { tickDueReminders } from "@/server/booking/booking-engine";
 import { tickWeeklyReport } from "@/server/analytics/weekly-report";
 import { refreshChatRollup, listChatRollups } from "@/server/inbox/chat-rollup";
+import { newestIso } from "@/lib/wa-pricing";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,7 @@ export async function GET(req: Request) {
           { status: { $in: ["pending", "resolved"] } },
           { snoozeUntil: { $gt: "" } },
           { "labels.0": { $exists: true } },
+          { "source.type": "ad" },
         ],
       })
       .toArray(),
@@ -72,6 +74,12 @@ export async function GET(req: Request) {
         status: meta?.status === "pending" || meta?.status === "resolved" ? meta.status : "open",
         snoozeUntil: (meta?.snoozeUntil as string) || "",
         labels: Array.isArray(meta?.labels) ? (meta.labels as string[]) : [],
+        // Used by the Cloud API charge-guard modal (24h customer window & 72h CTWA ad window).
+        lastInboundAt: newestIso(c.inTimes),
+        adEntryAt:
+          (meta?.source as { type?: string; at?: string } | undefined)?.type === "ad"
+            ? String((meta?.source as { at?: string }).at || "")
+            : "",
       };
     }),
   });

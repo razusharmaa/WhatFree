@@ -19,6 +19,8 @@ export type Chat = {
   status: ChatStatus;
   snoozeUntil: string; // ISO; "" = not snoozed
   labels: string[]; // label ids applied to this conversation
+  lastInboundAt?: string; // ISO timestamp of the customer's latest message (24h window)
+  adEntryAt?: string; // ISO timestamp of Click-to-WhatsApp ad entry (72h free window)
 };
 
 /** A custom filter label. Public = shared with the whole team; private = only its owner sees it. */

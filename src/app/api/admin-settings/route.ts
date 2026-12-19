@@ -164,7 +164,7 @@ export async function POST(req: Request) {
   // audit log is exactly the wrong place for any of them.
   const keys = Object.keys(body);
   const moduleToggles = keys.filter((k) =>
-    /^(commerce|forms|growth|booking|aiAutoReply)On$/.test(k),
+    /^(commerce|forms|growth|booking|aiAutoReply|chargeGuard)On$/.test(k),
   );
   if (moduleToggles.length) {
     await logAudit("feature.toggle", {

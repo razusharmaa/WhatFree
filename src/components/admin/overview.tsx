@@ -5,7 +5,7 @@
 // one manual Meta-webhook step.
 import Link from "next/link";
 import { toast } from "sonner";
-import { Bot, CheckCircle2, Circle, Power } from "lucide-react";
+import { Bot, CheckCircle2, Circle, Power, ShieldAlert } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { CARD } from "@/components/admin/admin-ui";
@@ -45,6 +45,8 @@ export function Overview() {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const aiOn = cfg.displayVal("aiAutoReplyOn") !== "false";
   const aiSaving = cfg.savingKey === "aiAutoReplyOn";
+  const chargeGuardOn = cfg.displayVal("chargeGuardOn") !== "false";
+  const chargeGuardSaving = cfg.savingKey === "chargeGuardOn";
 
   const toggleGlobalAi = async (next: boolean) => {
     const ok = await cfg.savePatch({ aiAutoReplyOn: next ? "true" : "false" });
@@ -53,6 +55,17 @@ export function Overview() {
         next
           ? "AI auto-reply enabled — chats follow their individual AI toggles"
           : "AI auto-reply forced OFF for all chats",
+      );
+    }
+  };
+
+  const toggleChargeGuard = async (next: boolean) => {
+    const ok = await cfg.savePatch({ chargeGuardOn: next ? "true" : "false" });
+    if (ok) {
+      toast.success(
+        next
+          ? "WhatsApp charge protection enabled — agents get a warning modal before billable sends"
+          : "WhatsApp charge warning disabled",
       );
     }
   };
@@ -105,6 +118,50 @@ export function Overview() {
             disabled={!cfg.ready || aiSaving}
             onCheckedChange={(v) => toggleGlobalAi(!!v)}
             aria-label="Toggle AI auto-reply globally"
+            className="mt-1 shrink-0 data-checked:bg-[#00a884]"
+          />
+        </div>
+      </div>
+
+      <div className={cn(CARD, "p-5 sm:p-6")}>
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <span
+              className={cn(
+                "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
+                chargeGuardOn
+                  ? "bg-[#00a884]/15 text-[#008069] dark:text-[#25d366]"
+                  : "bg-muted text-muted-foreground",
+              )}
+            >
+              <ShieldAlert className="h-4.5 w-4.5" />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-[15px] font-semibold tracking-tight">WhatsApp charge warning</p>
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                    chargeGuardOn
+                      ? "bg-[#00a884]/15 text-[#008069] dark:text-[#25d366]"
+                      : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {chargeGuardOn ? "Protected" : "Off"}
+                </span>
+              </div>
+              <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+                Warns before sending any message that may incur Meta Cloud API charges (outside the
+                24-hour customer window, Meta template broadcasts, or over the monthly free service
+                tier), with a one-click option to open WhatsApp Business for free or Force Send.
+              </p>
+            </div>
+          </div>
+          <Switch
+            checked={chargeGuardOn}
+            disabled={!cfg.ready || chargeGuardSaving}
+            onCheckedChange={(v) => toggleChargeGuard(!!v)}
+            aria-label="Toggle WhatsApp Cloud API charge warning"
             className="mt-1 shrink-0 data-checked:bg-[#00a884]"
           />
         </div>

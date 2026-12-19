@@ -4,8 +4,13 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useThemeMode } from "@/lib/theme";
 import { toast } from "sonner";
-import { Ban, Settings2, ArrowRight } from "lucide-react";
+import { Ban, Settings2, ArrowRight, AlertTriangle, ExternalLink } from "lucide-react";
 import { loadChatsCache, saveChatsCache, loadMsgsCache, saveMsgsCache } from "@/lib/chat-cache";
+import {
+  buildWhatsAppBusinessUrl,
+  evaluateWhatsAppChargeRisk,
+  type SendKind,
+} from "@/lib/wa-pricing";
 import {
   subscribeDevicePush,
   unsubscribeDevicePush,
@@ -51,6 +56,8 @@ import {
   LogoutDialog,
   DeleteChatDialog,
   ConfirmDialog,
+  ChargeWarningDialog,
+  type ChargeWarningState,
 } from "@/components/inbox/dialogs/confirm-dialogs";
 import {
   MediaLinksDialog,
@@ -123,6 +130,13 @@ export function Inbox() {
   const [aiEnabled, setAiEnabled] = React.useState(true);
   // Global master switch (Admin → Overview / Features). False forces AI off across every chat.
   const [aiGlobalOn, setAiGlobalOn] = React.useState(true);
+  // WhatsApp Cloud API charge warning guard (Admin → Overview / Features).
+  const [chargeGuardOn, setChargeGuardOn] = React.useState(true);
+  const [serviceQuota, setServiceQuota] = React.useState({ count: 0, billableSeen: false });
+  const [activeLastInbound, setActiveLastInbound] = React.useState("");
+  const [activeAdEntry, setActiveAdEntry] = React.useState("");
+  const [windowNowMs, setWindowNowMs] = React.useState(0);
+  const [chargeWarn, setChargeWarn] = React.useState<ChargeWarningState | null>(null);
   // Service E composer flags — the AI menu only renders when Admin → AI provider
   // has actually turned one of these on (and a key is set); off by default so a
   // fresh install shows nothing extra.
@@ -278,6 +292,7 @@ export function Inbox() {
       // (notifications arrive via web push — see enableNotify — even when the app is closed)
       const next: Chat[] = data.chats || [];
       setChats(next);
+      setWindowNowMs(Date.now());
       saveChatsCache(next);
     } catch {
       /* transient */
@@ -299,6 +314,9 @@ export function Inbox() {
       if (activeRef.current !== phone) return;
       setHasMore(!!data.hasMore);
       setViewers(Array.isArray(data.viewers) ? data.viewers : []);
+      if (typeof data.lastInboundAt === "string") setActiveLastInbound(data.lastInboundAt);
+      if (typeof data.adEntryAt === "string") setActiveAdEntry(data.adEntryAt);
+      setWindowNowMs(Date.now());
       const incoming: Msg[] = data.messages || [];
       // when refreshing over a cache, keep the cached id-set so messages that
       // arrived while away still animate in (only new ids animate)
@@ -407,6 +425,11 @@ export function Inbox() {
         }
         setNeedsSetup(d?.coreConfigured === false);
         setAiGlobalOn(d?.aiAutoReplyOn !== false);
+        setChargeGuardOn(d?.chargeGuardOn !== false);
+        setServiceQuota({
+          count: typeof d?.monthlyServiceCount === "number" ? d.monthlyServiceCount : 0,
+          billableSeen: !!d?.billableServiceSeenThisMonth,
+        });
         setCopilotEnabled(!!d.aiCopilotOn);
         setCommerceOn(!!d.commerceOn);
         setBookingOn(!!d.bookingOn);
@@ -528,6 +551,9 @@ export function Inbox() {
     setSelected(new Set());
     setNoteMode(false);
     setViewers([]);
+    const cachedChat = chats.find((c) => c.phone === active);
+    setActiveLastInbound(cachedChat?.lastInboundAt || "");
+    setActiveAdEntry(cachedChat?.adEntryAt || "");
     // In-chat search is per-conversation — never carry it into the next chat.
     setChatSearchOpen(false);
     setChatSearchQ("");
@@ -786,9 +812,68 @@ export function Inbox() {
     } else toast.error("Could not update");
   };
 
-  const sendText = async (textArg?: string) => {
+  // Central Cloud API cost guard: if Admin → WhatsApp charge warning is ON and
+  // this send could incur Meta charges or fail outside the 24h window, pause and
+  // show the warning modal (Open in WhatsApp Business for free / Cancel / Force send).
+  const guardCharge = (
+    opts: {
+      kind: SendKind;
+      phone?: string;
+      prefillText?: string;
+      templateCategory?: string;
+      recipientCount?: number;
+      actionLabel?: string;
+      nowMs?: number;
+    },
+    proceed: () => void,
+  ): boolean => {
+    if (!chargeGuardOn) {
+      proceed();
+      return true;
+    }
+    const targetPhone = opts.phone ? opts.phone.replace(/[^\d]/g, "") : "";
+    const chatMatch = targetPhone ? chats.find((c) => c.phone === targetPhone) : undefined;
+    const isActiveTarget = !!targetPhone && targetPhone === active;
+    const lastInboundAt =
+      (isActiveTarget ? activeLastInbound : "") || chatMatch?.lastInboundAt || "";
+    const adEntryAt = (isActiveTarget ? activeAdEntry : "") || chatMatch?.adEntryAt || "";
+
+    const risk = evaluateWhatsAppChargeRisk({
+      kind: opts.kind,
+      lastInboundAt,
+      adEntryAt,
+      monthlyServiceCount: serviceQuota.count,
+      billableServiceSeenThisMonth: serviceQuota.billableSeen,
+      templateCategory: opts.templateCategory,
+      recipientCount: opts.recipientCount,
+      nowMs: opts.nowMs,
+    });
+    if (!risk.risky) {
+      proceed();
+      return true;
+    }
+    setChargeWarn({
+      risk,
+      phone: targetPhone || undefined,
+      prefillText: opts.prefillText,
+      actionLabel: opts.actionLabel,
+      onForceSend: proceed,
+    });
+    return false;
+  };
+
+  const sendText = async (textArg?: string, force = false) => {
     const text = (textArg ?? draft).trim();
     if (!text || !active || sending) return;
+    if (
+      !force &&
+      !guardCharge(
+        { kind: "freeform", phone: active, prefillText: text, actionLabel: "Force send" },
+        () => void sendText(textArg, true),
+      )
+    ) {
+      return;
+    }
     const fromDraft = textArg === undefined;
     const replySnapshot = replyTo;
     setSending(true);
@@ -931,8 +1016,22 @@ export function Inbox() {
     }
   };
 
-  const doForward = async (to: string) => {
+  const doForward = async (to: string, force = false) => {
     if (forwardMsgs.length === 0 || fwdSending) return;
+    if (!force) {
+      const prefill = forwardMsgs
+        .map((m) => (m.text && m.text !== "📷 Photo" ? m.text : ""))
+        .filter(Boolean)
+        .join("\n");
+      if (
+        !guardCharge(
+          { kind: "freeform", phone: to, prefillText: prefill, actionLabel: "Force forward" },
+          () => void doForward(to, true),
+        )
+      ) {
+        return;
+      }
+    }
     setFwdSending(true);
     let failed = "";
     for (const fm of forwardMsgs) {
@@ -1113,8 +1212,17 @@ export function Inbox() {
 
   // Send a document or audio file — uploaded straight to Meta's media servers
   // (WhatsApp hosts the bytes; we only store the metadata row).
-  const sendFile = async (file: File, kind: "document" | "audio") => {
+  const sendFile = async (file: File, kind: "document" | "audio", force = false) => {
     if (!active) return;
+    if (
+      !force &&
+      !guardCharge(
+        { kind: "freeform", phone: active, actionLabel: "Force send" },
+        () => void sendFile(file, kind, true),
+      )
+    ) {
+      return;
+    }
     setSending(true);
     const t = toast.loading(`Sending ${kind === "audio" ? "audio" : file.name}…`);
     try {
@@ -1182,8 +1290,22 @@ export function Inbox() {
   };
 
   // Commerce (#43): send a product card into the open chat.
-  const sendProduct = async (product: ProductRow) => {
+  const sendProduct = async (product: ProductRow, force = false) => {
     if (!active || productSending) return;
+    if (
+      !force &&
+      !guardCharge(
+        {
+          kind: "freeform",
+          phone: active,
+          prefillText: product.name,
+          actionLabel: "Force send",
+        },
+        () => void sendProduct(product, true),
+      )
+    ) {
+      return;
+    }
     setProductSending(true);
     const res = await fetch(`/api/chats/${encodeURIComponent(active)}/send-product`, {
       method: "POST",
@@ -1205,8 +1327,17 @@ export function Inbox() {
    * starts booking by typing the trigger word — this lets an agent offer it
    * mid-conversation instead ("let me send you our times").
    */
-  const sendBooking = async () => {
+  const sendBooking = async (force = false) => {
     if (!active) return;
+    if (
+      !force &&
+      !guardCharge(
+        { kind: "freeform", phone: active, actionLabel: "Force send" },
+        () => void sendBooking(true),
+      )
+    ) {
+      return;
+    }
     const res = await fetch(`/api/chats/${encodeURIComponent(active)}/send-booking`, {
       method: "POST",
     });
@@ -1329,9 +1460,23 @@ export function Inbox() {
     }
   };
 
-  const startNewChat = async () => {
+  const startNewChat = async (force = false) => {
     const phone = ncPhone.replace(/[^\d]/g, "");
     if (phone.length < 8 || !ncText.trim() || ncSending) return;
+    if (
+      !force &&
+      !guardCharge(
+        {
+          kind: "freeform",
+          phone,
+          prefillText: ncText.trim(),
+          actionLabel: "Force send",
+        },
+        () => void startNewChat(true),
+      )
+    ) {
+      return;
+    }
     setNcSending(true);
     const res = await fetch("/api/send-to", {
       method: "POST",
@@ -1350,8 +1495,17 @@ export function Inbox() {
     } else toast.error(d.error || "Send failed");
   };
 
-  const sendTemplate = async (t: Tpl) => {
+  const sendTemplate = async (t: Tpl, force = false) => {
     if (!active || sending) return;
+    if (
+      !force &&
+      !guardCharge(
+        { kind: "freeform", phone: active, prefillText: t.text, actionLabel: "Force send" },
+        () => void sendTemplate(t, true),
+      )
+    ) {
+      return;
+    }
     setSending(true);
     const res = await fetch(`/api/chats/${encodeURIComponent(active)}/send-template`, {
       method: "POST",
@@ -1374,8 +1528,22 @@ export function Inbox() {
     setImgCaption("");
     setPendingImg({ file, url: URL.createObjectURL(file) });
   };
-  const confirmSendImage = async () => {
+  const confirmSendImage = async (force = false) => {
     if (!active || !pendingImg) return;
+    if (
+      !force &&
+      !guardCharge(
+        {
+          kind: "freeform",
+          phone: active,
+          prefillText: imgCaption.trim(),
+          actionLabel: "Force send",
+        },
+        () => void confirmSendImage(true),
+      )
+    ) {
+      return;
+    }
     setSending(true);
     const fd = new FormData();
     fd.append("file", pendingImg.file);
@@ -1502,8 +1670,32 @@ export function Inbox() {
     return () => clearInterval(t);
   }, [bcOpen, loadCampaigns]);
 
-  const sendBroadcast = async () => {
+  const sendBroadcast = async (force = false) => {
     if (!selTpl || bcSending) return;
+    if (!force) {
+      const customNums = recMode === "custom" ? recText.split(/[\s,;]+/).filter(Boolean) : [];
+      const recipientCount =
+        recMode === "all"
+          ? Math.max(1, chats.length)
+          : recMode === "label"
+            ? Math.max(1, chats.filter((c) => (c.labels || []).includes(recLabel)).length)
+            : Math.max(1, customNums.length);
+      if (
+        !guardCharge(
+          {
+            kind: "meta-template",
+            phone: customNums.length === 1 ? customNums[0] : undefined,
+            prefillText: selTpl.body,
+            templateCategory: selTpl.category,
+            recipientCount,
+            actionLabel: "Force send campaign",
+          },
+          () => void sendBroadcast(true),
+        )
+      ) {
+        return;
+      }
+    }
     setBcSending(true);
     // schedule (#19): combine the picked day + time client-side
     const schedAt =
@@ -1627,6 +1819,17 @@ export function Inbox() {
   });
   const activeChat = chats.find((c) => c.phone === active);
   const totalUnread = chats.reduce((a, c) => a + c.unread, 0);
+  const activeChargeRisk =
+    chargeGuardOn && active && windowNowMs > 0
+      ? evaluateWhatsAppChargeRisk({
+          kind: "freeform",
+          lastInboundAt: activeLastInbound || activeChat?.lastInboundAt || "",
+          adEntryAt: activeAdEntry || activeChat?.adEntryAt || "",
+          monthlyServiceCount: serviceQuota.count,
+          billableServiceSeenThisMonth: serviceQuota.billableSeen,
+          nowMs: windowNowMs,
+        })
+      : null;
 
   // Live tab title + OS app icon badge count whenever unread changes.
   React.useEffect(() => {
@@ -1804,6 +2007,23 @@ export function Inbox() {
                 </div>
               )}
 
+              {!blocked && activeChargeRisk?.risky && (
+                <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-amber-400/30 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:bg-amber-950/35 dark:text-amber-200">
+                  <span className="flex items-center gap-1.5">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <span>{activeChargeRisk.summary}</span>
+                  </span>
+                  <a
+                    href={buildWhatsAppBusinessUrl(active || "", draft)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-[#008069] hover:underline dark:text-[#25d366]"
+                  >
+                    Open in WhatsApp Business (Free) <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              )}
+
               <MessageList
                 messages={messages}
                 msgsLoading={msgsLoading}
@@ -1841,14 +2061,14 @@ export function Inbox() {
                 onCancelReply={() => setReplyTo(null)}
                 slashActive={slashQuery !== null}
                 slashMatches={slashMatches}
-                onPickTemplate={sendTemplate}
+                onPickTemplate={(t) => sendTemplate(t)}
                 onPickImage={pickImage}
                 onPickDocument={(f) => sendFile(f, "document")}
                 onPickAudio={(f) => sendFile(f, "audio")}
                 scheduledCount={scheduledCount}
                 onOpenSchedule={() => setScheduleOpen(true)}
                 onOpenProducts={commerceOn ? () => setProductPickerOpen(true) : undefined}
-                onSendBooking={bookingOn ? sendBooking : undefined}
+                onSendBooking={bookingOn ? () => sendBooking() : undefined}
                 copilotEnabled={copilotEnabled}
                 translateEnabled={translateEnabled}
                 translateLanguage={translateLanguage}
@@ -1872,7 +2092,7 @@ export function Inbox() {
           if (pendingImg) URL.revokeObjectURL(pendingImg.url);
           setPendingImg(null);
         }}
-        onSend={confirmSendImage}
+        onSend={() => confirmSendImage()}
       />
 
       {/* Logout + delete-conversation confirms */}
@@ -1887,6 +2107,12 @@ export function Inbox() {
         state={confirm}
         onOpenChange={(o) => {
           if (!o) setConfirm(null);
+        }}
+      />
+      <ChargeWarningDialog
+        state={chargeWarn}
+        onOpenChange={(o) => {
+          if (!o) setChargeWarn(null);
         }}
       />
 
@@ -1978,7 +2204,7 @@ export function Inbox() {
         onSchedTime={setSchedTime}
         contactCount={chats.length}
         sending={bcSending}
-        onSend={sendBroadcast}
+        onSend={() => sendBroadcast()}
         campaigns={campaigns}
         onCancelCampaign={(id) =>
           setConfirm({
@@ -2070,7 +2296,7 @@ export function Inbox() {
         search={fwdSearch}
         onSearch={setFwdSearch}
         sending={fwdSending}
-        onForward={doForward}
+        onForward={(to) => doForward(to)}
         chats={chats}
       />
 
@@ -2083,7 +2309,7 @@ export function Inbox() {
         text={ncText}
         onText={setNcText}
         sending={ncSending}
-        onSend={startNewChat}
+        onSend={() => startNewChat()}
       />
 
       {/* Labels: manage (create/edit/delete) + toggle on the open chat */}
@@ -2122,7 +2348,7 @@ export function Inbox() {
       <ProductPickerDialog
         open={productPickerOpen}
         onClose={() => setProductPickerOpen(false)}
-        onPick={sendProduct}
+        onPick={(p) => sendProduct(p)}
         sending={productSending}
       />
 
@@ -2132,6 +2358,18 @@ export function Inbox() {
         onClose={() => setScheduleOpen(false)}
         phone={active}
         onChanged={() => active && refreshScheduledCount(active)}
+        onGuardSchedule={(whenMs, prefillText, proceed) =>
+          guardCharge(
+            {
+              kind: "freeform",
+              phone: active || undefined,
+              prefillText,
+              nowMs: whenMs,
+              actionLabel: "Force schedule",
+            },
+            proceed,
+          )
+        }
       />
 
       {/* Fullscreen preview */}

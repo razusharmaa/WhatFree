@@ -51,6 +51,7 @@ export type AppConfig = {
   // off — an empty string reads as "unset" and falls back to the env default
   // below, which would make the toggle impossible to turn off.
   aiAutoReplyOn: string; // "false" force-disables AI auto-replies across ALL chats
+  chargeGuardOn: string; // "false" disables the WhatsApp Cloud API charge warning modal
   commerceOn: string; // "false" hides products/orders/storefront everywhere
   formsOn: string; // "false" disables chat forms + appointment booking
   growthOn: string; // "false" disables tracked links, QR codes and the website widget
@@ -110,6 +111,7 @@ const ENV: Record<keyof AppConfig, string> = {
   aiMemoryOn: "",
   aiMemoryTurns: "",
   aiAutoReplyOn: process.env.AI_AUTO_REPLY_ON || "true",
+  chargeGuardOn: process.env.CHARGE_GUARD_ON || "true",
   commerceOn: process.env.COMMERCE_ON || "true",
   formsOn: process.env.FORMS_ON || "true",
   growthOn: process.env.GROWTH_ON || "true",

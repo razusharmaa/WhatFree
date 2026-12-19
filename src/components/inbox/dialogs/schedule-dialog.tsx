@@ -27,11 +27,13 @@ export function ScheduleDialog({
   onClose,
   phone,
   onChanged,
+  onGuardSchedule,
 }: {
   open: boolean;
   onClose: () => void;
   phone: string | null;
   onChanged: () => void; // tell the shell to refresh its badge count
+  onGuardSchedule?: (whenMs: number, prefillText: string, proceed: () => void) => boolean;
 }) {
   const [items, setItems] = React.useState<ScheduledMessage[] | null>(null);
   const [text, setText] = React.useState("");
@@ -58,8 +60,15 @@ export function ScheduleDialog({
   const when = day ? combineDayTime(day, time) : null;
   const valid = !!text.trim() && !!when && when.getTime() > Date.now() + 30_000;
 
-  const schedule = async () => {
+  const schedule = async (force = false) => {
     if (!phone || !when) return;
+    if (
+      !force &&
+      onGuardSchedule &&
+      !onGuardSchedule(when.getTime(), text.trim(), () => void schedule(true))
+    ) {
+      return;
+    }
     setSaving(true);
     const res = await fetch(`/api/chats/${encodeURIComponent(phone)}/schedule`, {
       method: "POST",
@@ -214,7 +223,7 @@ export function ScheduleDialog({
             </p>
           )}
           <Button
-            onClick={schedule}
+            onClick={() => schedule()}
             disabled={saving || !valid}
             className="h-9 w-full gap-1.5 bg-[#00a884] hover:bg-[#008f72]"
           >

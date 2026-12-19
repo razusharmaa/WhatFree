@@ -56,12 +56,22 @@ export async function GET(req: Request, ctx: { params: Promise<{ phone: string }
   if (before) query.createdAt = { $lt: before };
 
   // Fetch newest `PAGE`, then reverse so the client renders oldest→newest.
-  const docs = await db
-    .collection("wachats")
-    .find(query)
-    .sort({ createdAt: -1 })
-    .limit(PAGE)
-    .toArray();
+  // On live polls (not history paging), also fetch the contact's latest inbound
+  // timestamp and ad-attribution source so the 24h charge guard is always exact.
+  const [docs, lastInDoc, settingDoc] = await Promise.all([
+    db.collection("wachats").find(query).sort({ createdAt: -1 }).limit(PAGE).toArray(),
+    !before
+      ? db
+          .collection("wachats")
+          .findOne(
+            { phone, direction: "in", type: { $ne: "note" } },
+            { sort: { createdAt: -1 }, projection: { createdAt: 1 } },
+          )
+      : Promise.resolve(null),
+    !before
+      ? db.collection("wa_settings").findOne({ phone }, { projection: { source: 1 } })
+      : Promise.resolve(null),
+  ]);
 
   // Self-heal a stale sidebar entry. The rollup is only pruned by this app's
   // own delete endpoint, so if messages disappear any OTHER way — a manual
@@ -75,10 +85,18 @@ export async function GET(req: Request, ctx: { params: Promise<{ phone: string }
 
   const messages = docs.reverse();
 
+  const adSource = settingDoc?.source as { type?: string; at?: string } | undefined;
+
   return NextResponse.json({
     hasMore: docs.length === PAGE,
     oldest: messages[0]?.createdAt || null,
     viewers,
+    ...(!before
+      ? {
+          lastInboundAt: String(lastInDoc?.createdAt || ""),
+          adEntryAt: adSource?.type === "ad" ? String(adSource.at || "") : "",
+        }
+      : {}),
     messages: messages.map((m) => ({
       id: String(m._id),
       direction: m.direction,
