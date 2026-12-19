@@ -12,6 +12,14 @@ import {
   type SendKind,
 } from "@/lib/wa-pricing";
 import {
+  bumpChatPreview,
+  createOptimisticMsg,
+  mergeWithOutbox,
+  nextClientId,
+  pruneReconciledOutbox,
+  type OutboxItem,
+} from "@/lib/outbox";
+import {
   subscribeDevicePush,
   unsubscribeDevicePush,
   syncDevicePush,
@@ -126,7 +134,14 @@ export function Inbox() {
   const [hits, setHits] = React.useState<Hit[]>([]);
   const [searching, setSearching] = React.useState(false);
   const [draft, setDraft] = React.useState("");
-  const [sending, setSending] = React.useState(false);
+  const [sending] = React.useState(false);
+  // Per-phone optimistic outbox: lets you hit Send (bubble pops in with spinner
+  // at 0ms), press Back, and reply to another customer while delivery finishes.
+  const [outbox, setOutbox] = React.useState<Record<string, OutboxItem[]>>({});
+  const outboxRef = React.useRef<Record<string, OutboxItem[]>>({});
+  React.useEffect(() => {
+    outboxRef.current = outbox;
+  }, [outbox]);
   const [preview, setPreview] = React.useState<string | null>(null);
   const [aiEnabled, setAiEnabled] = React.useState(true);
   // Global master switch (Admin → Overview / Features). False forces AI off across every chat.
@@ -320,6 +335,26 @@ export function Inbox() {
       if (typeof data.adEntryAt === "string") setActiveAdEntry(data.adEntryAt);
       setWindowNowMs(Date.now());
       const incoming: Msg[] = data.messages || [];
+      // Reconcile any optimistic outbox bubbles that have now landed on the server;
+      // mark their real ids as already-seen so they never replay the entrance animation.
+      const phoneOutbox = outboxRef.current[phone] || [];
+      if (phoneOutbox.length > 0) {
+        const { remaining, pruned } = pruneReconciledOutbox(phoneOutbox, incoming);
+        if (pruned.length > 0) {
+          for (const p of pruned) {
+            if (p.serverId) initialIdsRef.current.add(p.serverId);
+            if (p.localBlobUrl) URL.revokeObjectURL(p.localBlobUrl);
+          }
+          setOutbox((prev) => {
+            if (remaining.length === 0) {
+              const next = { ...prev };
+              delete next[phone];
+              return next;
+            }
+            return { ...prev, [phone]: remaining };
+          });
+        }
+      }
       // when refreshing over a cache, keep the cached id-set so messages that
       // arrived while away still animate in (only new ids animate)
       if (fresh && !hadCacheRef.current) initialIdsRef.current = new Set(incoming.map((m) => m.id));
@@ -864,46 +899,172 @@ export function Inbox() {
     return false;
   };
 
-  const sendText = async (textArg?: string, force = false) => {
+  // ---- Per-phone optimistic outbox mutations --------------------------------
+  const enqueueOutbox = (phone: string, item: OutboxItem, bumpSidebar = true) => {
+    setOutbox((prev) => ({ ...prev, [phone]: [...(prev[phone] || []), item] }));
+    if (bumpSidebar) {
+      setChats((prev) =>
+        bumpChatPreview(prev, phone, {
+          lastText: item.msg.text || (item.msg.type === "image" ? "📷 Photo" : "Message"),
+          lastAt: item.msg.createdAt,
+        }),
+      );
+    }
+  };
+
+  const markOutboxSent = (
+    phone: string,
+    clientId: string,
+    server: {
+      id?: string;
+      wamid?: string;
+      createdAt?: string;
+      imageUrl?: string;
+      mediaId?: string;
+    },
+  ) => {
+    const existing = (outboxRef.current[phone] || []).find((it) => it.clientId === clientId);
+    const confirmed: Msg | null = existing
+      ? {
+          ...existing.msg,
+          id: server.id || existing.msg.id,
+          status: "sent",
+          statusError: "",
+          wamid: server.wamid || existing.msg.wamid,
+          createdAt: server.createdAt || existing.msg.createdAt,
+          imageUrl: server.imageUrl || existing.msg.imageUrl,
+          mediaId: server.mediaId || existing.msg.mediaId,
+        }
+      : null;
+
+    setOutbox((prev) => {
+      const list = prev[phone];
+      if (!list) return prev;
+      return {
+        ...prev,
+        [phone]: list.map((it) => {
+          if (it.clientId !== clientId) return it;
+          const updated: Msg = {
+            ...it.msg,
+            status: "sent",
+            statusError: "",
+            wamid: server.wamid || it.msg.wamid,
+            createdAt: server.createdAt || it.msg.createdAt,
+            imageUrl: server.imageUrl || it.msg.imageUrl,
+            mediaId: server.mediaId || it.msg.mediaId,
+          };
+          return { ...it, serverId: server.id || it.serverId, msg: updated, retry: undefined };
+        }),
+      };
+    });
+    // Keep cache fresh even if the agent already switched to another customer.
+    if (confirmed && phone !== activeRef.current) {
+      const cached = loadMsgsCache<Msg>(phone);
+      if (cached) {
+        const nextMsgs = cached.messages.some((m) => m.id === confirmed.id)
+          ? cached.messages
+          : [...cached.messages, confirmed];
+        saveMsgsCache(phone, nextMsgs, cached.hasMore);
+      }
+    }
+    if (activeRef.current === phone) loadMessages(phone);
+    loadChats();
+  };
+
+  const markOutboxFailed = (phone: string, clientId: string, errorMsg: string) => {
+    setOutbox((prev) => {
+      const list = prev[phone];
+      if (!list) return prev;
+      return {
+        ...prev,
+        [phone]: list.map((it) =>
+          it.clientId === clientId
+            ? { ...it, msg: { ...it.msg, status: "failed", statusError: errorMsg } }
+            : it,
+        ),
+      };
+    });
+    const who = chats.find((c) => c.phone === phone)?.name || "+" + phone;
+    toast.error(activeRef.current === phone ? errorMsg : `Failed to send to ${who}: ${errorMsg}`);
+  };
+
+  const dismissOutbox = (phone: string, clientId: string) => {
+    const existing = (outboxRef.current[phone] || []).find((it) => it.clientId === clientId);
+    if (existing?.localBlobUrl) URL.revokeObjectURL(existing.localBlobUrl);
+    setOutbox((prev) => {
+      const rest = (prev[phone] || []).filter((it) => it.clientId !== clientId);
+      if (rest.length === 0) {
+        const next = { ...prev };
+        delete next[phone];
+        return next;
+      }
+      return { ...prev, [phone]: rest };
+    });
+  };
+
+  const retryOutbox = (phone: string, clientId: string) => {
+    const existing = (outboxRef.current[phone] || []).find((it) => it.clientId === clientId);
+    if (!existing?.retry) return;
+    const fn = existing.retry;
+    dismissOutbox(phone, clientId);
+    fn();
+  };
+  // ---------------------------------------------------------------------------
+
+  const sendText = async (
+    textArg?: string,
+    force = false,
+    targetPhoneArg?: string,
+    replySnapArg?: Msg | null,
+  ) => {
+    const phone = targetPhoneArg || active;
     const text = (textArg ?? draft).trim();
-    if (!text || !active || sending) return;
+    if (!text || !phone) return;
     if (
       !force &&
       !guardCharge(
-        { kind: "freeform", phone: active, prefillText: text, actionLabel: "Force send" },
-        () => void sendText(textArg, true),
+        { kind: "freeform", phone, prefillText: text, actionLabel: "Force send" },
+        () => void sendText(text, true, phone, replySnapArg ?? replyTo),
       )
     ) {
       return;
     }
-    const fromDraft = textArg === undefined;
-    const replySnapshot = replyTo;
-    setSending(true);
-    // Optimistic: empty the composer + reply bar right away so replying feels instant.
+    const fromDraft = textArg === undefined && !targetPhoneArg;
+    const replySnapshot = replySnapArg !== undefined ? replySnapArg : replyTo;
+    const replyPreview = replySnapshot ? (replySnapshot.text || "📷 Photo").slice(0, 120) : "";
+
+    // Instant optimistic UX: clear input + show bubble with spinner at 0ms.
     if (fromDraft) setDraft("");
-    setReplyTo(null);
-    const res = await fetch(`/api/chats/${encodeURIComponent(active)}/send`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        text,
-        ...(replySnapshot
-          ? {
-              replyToWamid: replySnapshot.wamid || undefined,
-              replyPreview: (replySnapshot.text || "📷 Photo").slice(0, 120),
-            }
-          : {}),
-      }),
+    if (phone === activeRef.current) setReplyTo(null);
+
+    const clientId = nextClientId();
+    const optimistic = createOptimisticMsg({ type: "text", text, replyPreview }, clientId);
+    enqueueOutbox(phone, {
+      clientId,
+      phone,
+      msg: optimistic,
+      retry: () => void sendText(text, true, phone, replySnapshot),
     });
-    setSending(false);
-    if (res.ok) {
-      loadMessages(active);
-    } else {
-      // Restore what we cleared so the reply isn't lost on a failed send.
-      if (fromDraft) setDraft(text);
-      setReplyTo(replySnapshot);
+
+    try {
+      const res = await fetch(`/api/chats/${encodeURIComponent(phone)}/send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text,
+          ...(replySnapshot
+            ? { replyToWamid: replySnapshot.wamid || undefined, replyPreview }
+            : {}),
+        }),
+      });
       const d = await res.json().catch(() => ({}));
-      toast.error(d.error || "Send failed");
+      if (res.ok) {
+        markOutboxSent(phone, clientId, { id: d.id, wamid: d.wamid, createdAt: d.createdAt });
+      } else {
+        markOutboxFailed(phone, clientId, d.error || "Send failed");
+      }
+    } catch {
+      markOutboxFailed(phone, clientId, "Network error — tap Retry");
     }
   };
 
@@ -1212,41 +1373,63 @@ export function Inbox() {
     if (!labelsList.some((l) => l.id === id) || hiddenLabels.has(id)) setFilter("all");
   }, [labelsList, filter, hiddenLabels]);
 
-  // Send a document or audio file — uploaded straight to Meta's media servers
-  // (WhatsApp hosts the bytes; we only store the metadata row).
-  const sendFile = async (file: File, kind: "document" | "audio", force = false) => {
-    if (!active) return;
+  // Send a document or audio file — optimistic uploading bubble appears immediately
+  // and continues in the background even if you switch to another chat.
+  const sendFile = async (
+    file: File,
+    kind: "document" | "audio",
+    force = false,
+    targetPhoneArg?: string,
+  ) => {
+    const phone = targetPhoneArg || active;
+    if (!phone) return;
     if (
       !force &&
       !guardCharge(
-        { kind: "freeform", phone: active, actionLabel: "Force send" },
-        () => void sendFile(file, kind, true),
+        { kind: "freeform", phone, actionLabel: "Force send" },
+        () => void sendFile(file, kind, true, phone),
       )
     ) {
       return;
     }
-    setSending(true);
-    const t = toast.loading(`Sending ${kind === "audio" ? "audio" : file.name}…`);
+    const clientId = nextClientId();
+    const optimistic = createOptimisticMsg(
+      {
+        type: kind,
+        filename: file.name,
+        fileSize: file.size,
+        text: kind === "audio" ? "🎵 Audio" : `📄 ${file.name}`,
+      },
+      clientId,
+    );
+    enqueueOutbox(phone, {
+      clientId,
+      phone,
+      msg: optimistic,
+      retry: () => void sendFile(file, kind, true, phone),
+    });
+
     try {
       const fd = new FormData();
       fd.append("file", file);
       fd.append("kind", kind);
-      const res = await fetch(`/api/chats/${encodeURIComponent(active)}/send-file`, {
+      const res = await fetch(`/api/chats/${encodeURIComponent(phone)}/send-file`, {
         method: "POST",
         body: fd,
       });
+      const d = await res.json().catch(() => ({}));
       if (res.ok) {
-        toast.success("Sent", { id: t });
-        loadMessages(active);
-        loadChats();
+        markOutboxSent(phone, clientId, {
+          id: d.id,
+          wamid: d.wamid,
+          mediaId: d.mediaId,
+          createdAt: d.createdAt,
+        });
       } else {
-        const d = await res.json().catch(() => ({}));
-        toast.error(d.error || "Send failed", { id: t });
+        markOutboxFailed(phone, clientId, d.error || "Send failed");
       }
     } catch {
-      toast.error("Send failed", { id: t });
-    } finally {
-      setSending(false);
+      markOutboxFailed(phone, clientId, "Network error — tap Retry");
     }
   };
 
@@ -1351,22 +1534,37 @@ export function Inbox() {
     }
   };
 
-  // Private note (#4): stored in the timeline, never sent to WhatsApp.
-  const sendNote = async () => {
-    if (!active || !draft.trim()) return;
-    setSending(true);
-    const res = await fetch(`/api/chats/${encodeURIComponent(active)}/note`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: draft.trim() }),
-    });
-    setSending(false);
-    if (res.ok) {
-      setDraft("");
-      loadMessages(active);
-    } else {
+  // Private note (#4): optimistic yellow card in timeline, never sent to WhatsApp.
+  const sendNote = async (textArg?: string, targetPhoneArg?: string) => {
+    const phone = targetPhoneArg || active;
+    const text = (textArg ?? draft).trim();
+    if (!phone || !text) return;
+    if (textArg === undefined && !targetPhoneArg) setDraft("");
+
+    const clientId = nextClientId();
+    const optimistic = createOptimisticMsg(
+      { type: "note", text, author: me.name || me.username || "You" },
+      clientId,
+    );
+    enqueueOutbox(
+      phone,
+      { clientId, phone, msg: optimistic, retry: () => void sendNote(text, phone) },
+      false,
+    );
+    try {
+      const res = await fetch(`/api/chats/${encodeURIComponent(phone)}/note`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
       const d = await res.json().catch(() => ({}));
-      toast.error(d.error || "Could not save note");
+      if (res.ok) {
+        markOutboxSent(phone, clientId, { id: d.id, createdAt: d.createdAt });
+      } else {
+        markOutboxFailed(phone, clientId, d.error || "Could not save note");
+      }
+    } catch {
+      markOutboxFailed(phone, clientId, "Could not save note");
     }
   };
   // ---------------------------------------------------------------------------
@@ -1497,32 +1695,51 @@ export function Inbox() {
     } else toast.error(d.error || "Send failed");
   };
 
-  const sendTemplate = async (t: Tpl, force = false) => {
-    if (!active || sending) return;
+  const sendTemplate = async (t: Tpl, force = false, targetPhoneArg?: string) => {
+    const phone = targetPhoneArg || active;
+    if (!phone) return;
     if (
       !force &&
       !guardCharge(
-        { kind: "freeform", phone: active, prefillText: t.text, actionLabel: "Force send" },
-        () => void sendTemplate(t, true),
+        { kind: "freeform", phone, prefillText: t.text, actionLabel: "Force send" },
+        () => void sendTemplate(t, true, phone),
       )
     ) {
       return;
     }
-    setSending(true);
-    const res = await fetch(`/api/chats/${encodeURIComponent(active)}/send-template`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ templateId: t.id }),
+    // Strip only the trailing "/query" token right away so the input feels instant.
+    if (!targetPhoneArg) setDraft((d) => d.replace(/(?:^|\s)\/[^/\s]*$/, "").trimEnd());
+
+    const clientId = nextClientId();
+    const optimistic = createOptimisticMsg(
+      {
+        type: t.type === "image" ? "image" : "text",
+        imageUrl: t.type === "image" ? t.imageUrl : "",
+        text: t.text || (t.type === "image" ? "📷 " + t.title : ""),
+      },
+      clientId,
+    );
+    enqueueOutbox(phone, {
+      clientId,
+      phone,
+      msg: optimistic,
+      retry: () => void sendTemplate(t, true, phone),
     });
-    setSending(false);
-    if (res.ok) {
-      // Strip only the trailing "/query" token — any text typed before it stays.
-      setDraft((d) => d.replace(/(?:^|\s)\/[^/\s]*$/, "").trimEnd());
-      loadMessages(active);
-      toast.success(`Sent "${t.title}"`);
-    } else {
+
+    try {
+      const res = await fetch(`/api/chats/${encodeURIComponent(phone)}/send-template`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ templateId: t.id }),
+      });
       const d = await res.json().catch(() => ({}));
-      toast.error(d.error || "Send failed");
+      if (res.ok) {
+        markOutboxSent(phone, clientId, { id: d.id, wamid: d.wamid, createdAt: d.createdAt });
+      } else {
+        markOutboxFailed(phone, clientId, d.error || "Send failed");
+      }
+    } catch {
+      markOutboxFailed(phone, clientId, "Network error — tap Retry");
     }
   };
 
@@ -1530,41 +1747,66 @@ export function Inbox() {
     setImgCaption("");
     setPendingImg({ file, url: URL.createObjectURL(file) });
   };
-  const confirmSendImage = async (force = false) => {
-    if (!active || !pendingImg) return;
+  const confirmSendImage = async (
+    force = false,
+    retryPayload?: { phone: string; file: File; caption: string },
+  ) => {
+    const phone = retryPayload?.phone || active;
+    const file = retryPayload?.file || pendingImg?.file;
+    const caption = retryPayload ? retryPayload.caption : imgCaption.trim();
+    if (!phone || !file) return;
     if (
       !force &&
       !guardCharge(
-        {
-          kind: "freeform",
-          phone: active,
-          prefillText: imgCaption.trim(),
-          actionLabel: "Force send",
-        },
-        () => void confirmSendImage(true),
+        { kind: "freeform", phone, prefillText: caption, actionLabel: "Force send" },
+        () => void confirmSendImage(true, { phone, file, caption }),
       )
     ) {
       return;
     }
-    setSending(true);
-    const fd = new FormData();
-    fd.append("file", pendingImg.file);
-    fd.append("caption", imgCaption.trim());
-    const res = await fetch(`/api/chats/${encodeURIComponent(active)}/send-image`, {
-      method: "POST",
-      body: fd,
-    });
-    setSending(false);
-    if (res.ok) {
-      loadMessages(active);
-      toast.success("Image sent");
-    } else {
-      const d = await res.json().catch(() => ({}));
-      toast.error(d.error || "Image send failed");
+
+    // Close preview immediately and show optimistic local image with upload spinner.
+    const localBlobUrl = retryPayload ? URL.createObjectURL(file) : pendingImg!.url;
+    if (!retryPayload) {
+      setPendingImg(null);
+      setImgCaption("");
     }
-    URL.revokeObjectURL(pendingImg.url);
-    setPendingImg(null);
-    setImgCaption("");
+
+    const clientId = nextClientId();
+    const optimistic = createOptimisticMsg(
+      { type: "image", imageUrl: localBlobUrl, text: caption || "📷 Photo" },
+      clientId,
+    );
+    enqueueOutbox(phone, {
+      clientId,
+      phone,
+      msg: optimistic,
+      localBlobUrl,
+      retry: () => void confirmSendImage(true, { phone, file, caption }),
+    });
+
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("caption", caption);
+      const res = await fetch(`/api/chats/${encodeURIComponent(phone)}/send-image`, {
+        method: "POST",
+        body: fd,
+      });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok) {
+        markOutboxSent(phone, clientId, {
+          id: d.id,
+          wamid: d.wamid,
+          imageUrl: d.imageUrl,
+          createdAt: d.createdAt,
+        });
+      } else {
+        markOutboxFailed(phone, clientId, d.error || "Image send failed");
+      }
+    } catch {
+      markOutboxFailed(phone, clientId, "Image upload failed — tap Retry");
+    }
   };
 
   const resetTemplateForm = () => {
@@ -1820,6 +2062,17 @@ export function Inbox() {
     }
   });
   const activeChat = chats.find((c) => c.phone === active);
+  const displayedMessages = React.useMemo(
+    () => (active ? mergeWithOutbox(messages, outbox[active] || []) : messages),
+    [active, messages, outbox],
+  );
+  const sendingPhones = React.useMemo(() => {
+    const s = new Set<string>();
+    for (const [p, list] of Object.entries(outbox)) {
+      if (list.some((it) => it.msg.status === "sending")) s.add(p);
+    }
+    return s;
+  }, [outbox]);
   const totalUnread = chats.reduce((a, c) => a + c.unread, 0);
   const activeChargeRisk =
     chargeGuardOn && active && windowNowMs > 0
@@ -1906,6 +2159,7 @@ export function Inbox() {
           chats={filtered}
           chatsLoaded={chatsLoaded}
           active={active}
+          sendingPhones={sendingPhones}
           onOpenChat={openChat}
           notify={notify}
           onToggleNotify={notify ? disableNotify : enableNotify}
@@ -1925,7 +2179,10 @@ export function Inbox() {
         />
 
         {/* ============ Conversation ============ */}
-        <main className={`${active ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}>
+        <main
+          key={active || "empty"}
+          className={`${active ? "chat-in flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}
+        >
           {!active ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 text-muted-foreground">
               <div className="text-7xl">💬</div>
@@ -1956,7 +2213,7 @@ export function Inbox() {
                 name={activeChat?.name || ""}
                 phone={active || ""}
                 blocked={blocked}
-                messageCount={messages.length}
+                messageCount={displayedMessages.length}
                 assignedTo={convAssigned}
                 status={convStatus}
                 snoozeUntil={convSnooze}
@@ -2028,7 +2285,7 @@ export function Inbox() {
               )}
 
               <MessageList
-                messages={messages}
+                messages={displayedMessages}
                 msgsLoading={msgsLoading}
                 hasMore={hasMore}
                 loadingOlder={loadingOlder}
@@ -2045,6 +2302,8 @@ export function Inbox() {
                 blocked={blocked}
                 chatKey={active || ""}
                 flashId={flashId}
+                onRetryMsg={(m) => active && retryOutbox(active, m.id)}
+                onDismissMsg={(m) => active && dismissOutbox(active, m.id)}
               />
 
               <Composer
@@ -2056,7 +2315,7 @@ export function Inbox() {
                 aiEnabled={aiGlobalOn && aiEnabled}
                 noteMode={noteMode}
                 onToggleNoteMode={() => setNoteMode((v) => !v)}
-                onSendNote={sendNote}
+                onSendNote={() => sendNote()}
                 onTyped={() => {
                   lastTypedRef.current = Date.now();
                 }}

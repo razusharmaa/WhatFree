@@ -32,6 +32,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
   const r = await sendTemplateMessage(phone, tpl);
   if (!r.ok) return NextResponse.json({ error: r.error }, { status: 502 });
 
-  await logTemplateSend(phone, tpl, r.wamid, true, "admin");
-  return NextResponse.json({ ok: true });
+  const logged = await logTemplateSend(phone, tpl, r.wamid, true, "admin");
+  return NextResponse.json({
+    ok: true,
+    id: logged.id,
+    wamid: r.wamid,
+    createdAt: logged.createdAt,
+  });
 }

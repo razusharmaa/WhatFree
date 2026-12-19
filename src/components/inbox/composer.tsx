@@ -233,7 +233,7 @@ export function Composer({
           A floating card above the bar: image thumbnails, title + shortcut chip,
           message preview. Full-width on phones, comfortable fixed width on desktop. */}
       {!noteMode && slashActive && slashMatches.length > 0 && (
-        <div className="absolute bottom-full left-2 right-2 mb-2 overflow-hidden rounded-2xl border border-black/5 bg-white shadow-[0_12px_40px_rgba(0,0,0,0.18)] sm:left-3 sm:right-auto sm:w-[420px] dark:border-white/10 dark:bg-[#233138]">
+        <div className="wa-slide-up absolute bottom-full left-2 right-2 mb-2 overflow-hidden rounded-2xl border border-black/5 bg-white shadow-[0_12px_40px_rgba(0,0,0,0.18)] sm:left-3 sm:right-auto sm:w-[420px] dark:border-white/10 dark:bg-[#233138]">
           <p className="flex items-center gap-1.5 border-b border-black/5 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground dark:border-white/8">
             <Zap className="h-3 w-3 text-[#00a884]" /> Templates
             <span className="ml-auto font-normal normal-case tracking-normal">tap to send</span>
@@ -278,7 +278,7 @@ export function Composer({
         </div>
       )}
       {replyTo && !noteMode && (
-        <div className="mb-2 flex items-center gap-2 rounded-lg border-l-4 border-[#00a884] bg-white px-3 py-1.5 text-xs dark:bg-[#2a3942]">
+        <div className="wa-slide-up mb-2 flex items-center gap-2 rounded-lg border-l-4 border-[#00a884] bg-white px-3 py-1.5 text-xs dark:bg-[#2a3942]">
           <Reply className="h-3.5 w-3.5 shrink-0 text-[#00a884]" />
           <span className="min-w-0 flex-1 truncate text-muted-foreground">
             Replying to: {replyTo.text || "📷 Photo"}
@@ -308,7 +308,7 @@ export function Composer({
       >
         {rec ? (
           /* Recording a voice note: discard · pulsing timer · stop-and-send */
-          <div className="flex h-11 flex-1 items-center gap-3 px-1">
+          <div className="wa-slide-up flex h-11 flex-1 items-center gap-3 px-1">
             <button
               onClick={() => stopRec(true)}
               aria-label="Discard recording"
@@ -337,10 +337,10 @@ export function Composer({
             {!noteMode && (
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  disabled={sending || blocked}
+                  disabled={blocked}
                   aria-label="Attach"
                   title="Attach"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-black/5 disabled:opacity-40 data-open:rotate-45 data-open:bg-black/5 dark:hover:bg-white/10 dark:data-open:bg-white/10"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-black/5 active:scale-90 disabled:opacity-40 data-open:rotate-45 data-open:bg-black/5 dark:hover:bg-white/10 dark:data-open:bg-white/10"
                 >
                   <Plus className="h-[22px] w-[22px] transition-transform" />
                 </DropdownMenuTrigger>
@@ -393,10 +393,9 @@ export function Composer({
             {/* Private-note toggle (#4). While active it becomes an explicit ✕ cancel. */}
             <button
               onClick={onToggleNoteMode}
-              disabled={sending}
               title={noteMode ? "Cancel note (Esc)" : "Write a private note (team only)"}
               aria-label={noteMode ? "Cancel note" : "Write a private note"}
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition disabled:opacity-40 ${noteMode ? "text-amber-600 hover:bg-amber-500/15 dark:text-amber-400" : "text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10"}`}
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition active:scale-90 disabled:opacity-40 ${noteMode ? "text-amber-600 hover:bg-amber-500/15 dark:text-amber-400" : "text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10"}`}
             >
               {noteMode ? <X className="h-5 w-5" /> : <StickyNote className="h-5 w-5" />}
             </button>
@@ -528,29 +527,31 @@ export function Composer({
               }}
               className="max-h-[168px] min-w-0 flex-1 resize-none self-center overflow-y-auto border-0 bg-transparent px-2 py-2.5 text-[15px] leading-[1.4] outline-none placeholder:text-muted-foreground disabled:opacity-60"
             />
-            {/* Empty + normal mode → mic (record a voice note); otherwise → send. */}
-            {!noteMode && !draft.trim() && !blocked && !sending ? (
+            {/* Empty + normal mode → mic (record a voice note); otherwise → send.
+                Uses WhatsApp's spring rotate+scale morph between Mic and Send,
+                and never blocks rapid-fire messaging while background sends finish. */}
+            {!noteMode && !draft.trim() && !blocked ? (
               <button
+                key="mic-btn"
                 onClick={startRec}
                 aria-label="Record voice note"
                 title="Record a voice note"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-black/5 dark:hover:bg-white/10"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-black/5 active:scale-90 dark:hover:bg-white/10"
               >
-                <Mic className="h-5 w-5" />
+                <Mic className="wa-morph-btn h-5 w-5" />
               </button>
             ) : (
               <button
+                key={noteMode ? "note-btn" : "send-btn"}
                 onClick={submit}
-                disabled={sending || !draft.trim() || (blocked && !noteMode)}
+                disabled={!draft.trim() || (blocked && !noteMode)}
                 aria-label={noteMode ? "Save note" : "Send"}
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition disabled:opacity-40 ${noteMode ? "bg-amber-500 hover:bg-amber-600" : "bg-[#00a884] hover:bg-[#008f72]"}`}
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition active:scale-90 disabled:opacity-40 ${noteMode ? "bg-amber-500 hover:bg-amber-600" : "bg-[#00a884] hover:bg-[#008f72]"}`}
               >
-                {sending ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                ) : noteMode ? (
-                  <StickyNote className="h-5 w-5" />
+                {noteMode ? (
+                  <StickyNote className="wa-morph-btn h-5 w-5" />
                 ) : (
-                  <Send className="h-5 w-5" />
+                  <Send className="wa-morph-btn h-5 w-5" />
                 )}
               </button>
             )}

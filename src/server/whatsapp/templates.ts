@@ -90,7 +90,8 @@ export async function logTemplateSend(
   by: "admin" | "bot" = "admin",
 ) {
   const db = await getDb();
-  await db.collection("wachats").insertOne({
+  const createdAt = new Date().toISOString();
+  const ins = await db.collection("wachats").insertOne({
     phone,
     name: "",
     direction: "out",
@@ -102,6 +103,7 @@ export async function logTemplateSend(
     wamid,
     status: ok ? "sent" : "failed",
     statusRank: ok ? 1 : 4,
-    createdAt: new Date().toISOString(),
+    createdAt,
   });
+  return { id: String(ins.insertedId), createdAt };
 }

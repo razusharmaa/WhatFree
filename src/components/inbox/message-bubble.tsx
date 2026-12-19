@@ -15,6 +15,9 @@ import {
   Bot,
   FileText,
   Download,
+  Loader2,
+  RotateCcw,
+  X,
 } from "lucide-react";
 import { VoicePlayer } from "@/components/inbox/voice-player";
 import { URL_RE, firstUrl } from "@/lib/format";
@@ -101,13 +104,28 @@ function LinkPreview({ url }: { url: string }) {
   );
 }
 
-/** WhatsApp-style delivery ticks: ✓ sent, ✓✓ delivered, blue ✓✓ read, red ! failed. */
+/** WhatsApp-style delivery ticks: spinner sending, ✓ sent, ✓✓ delivered, blue ✓✓ read, red ! failed. */
 export function Ticks({ m }: { m: Msg }) {
-  if (m.status === "failed") return <AlertCircle className="inline h-3.5 w-3.5 text-red-500" />;
-  if (m.status === "read") return <CheckCheck className="inline h-3.5 w-3.5 text-[#53bdeb]" />;
-  if (m.status === "delivered")
-    return <CheckCheck className="inline h-3.5 w-3.5 text-muted-foreground" />;
-  return <Check className="inline h-3.5 w-3.5 text-muted-foreground" />;
+  if (m.status === "sending") {
+    return (
+      <Loader2
+        aria-label="Sending"
+        className="ml-0.5 inline h-3 w-3 animate-spin text-muted-foreground/80"
+      />
+    );
+  }
+  if (m.status === "failed") {
+    return <AlertCircle key="failed" className="tick-pop inline h-3.5 w-3.5 text-red-500" />;
+  }
+  if (m.status === "read") {
+    return <CheckCheck key="read" className="tick-read-pop inline h-3.5 w-3.5 text-[#53bdeb]" />;
+  }
+  if (m.status === "delivered") {
+    return (
+      <CheckCheck key="delivered" className="tick-pop inline h-3.5 w-3.5 text-muted-foreground" />
+    );
+  }
+  return <Check key="sent" className="tick-pop inline h-3.5 w-3.5 text-muted-foreground" />;
 }
 
 /**
@@ -127,6 +145,8 @@ export function MessageBubble({
   firstOfGroup,
   animate,
   flash,
+  onRetry,
+  onDismiss,
 }: {
   m: Msg;
   out: boolean;
@@ -140,6 +160,8 @@ export function MessageBubble({
   firstOfGroup?: boolean;
   animate?: boolean;
   flash?: boolean; // search-jump highlight
+  onRetry?: (m: Msg) => void;
+  onDismiss?: (m: Msg) => void;
 }) {
   const [dx, setDx] = React.useState(0);
   const touch = React.useRef<{
@@ -248,7 +270,7 @@ export function MessageBubble({
     <div
       id={`msg-${m.id}`}
       onClick={selectMode ? () => onToggle?.(m) : undefined}
-      className={`${animate ? "msg-in" : ""} ${flash ? "msg-flash" : ""} flex items-center ${out ? "justify-end" : "justify-start"} ${firstOfGroup ? "mt-2" : "mt-[2px]"} ${m.reaction ? "mb-3" : ""} ${selectMode ? "cursor-pointer rounded-lg" : ""} ${isSelected ? "bg-[#00a884]/15" : ""} transition-all duration-200 ${deleting ? "scale-90 opacity-0" : ""}`}
+      className={`${animate ? (out ? "msg-in-out" : "msg-in-in") : ""} ${flash ? "msg-flash" : ""} flex items-center ${out ? "justify-end" : "justify-start"} ${firstOfGroup ? "mt-2" : "mt-[2px]"} ${m.reaction ? "mb-3" : ""} ${selectMode ? "cursor-pointer rounded-lg" : ""} ${isSelected ? "bg-[#00a884]/15" : ""} transition-all duration-200 ${deleting ? "scale-90 opacity-0" : ""}`}
     >
       {selectMode && (
         <span className={`mr-2 shrink-0 ${out ? "order-first" : ""}`}>
@@ -283,7 +305,7 @@ export function MessageBubble({
           transition: dx ? "none" : "transform 150ms ease-out",
           touchAction: "pan-y",
         }}
-        className={`group relative min-w-0 max-w-[85%] select-none rounded-lg px-2 py-1.5 shadow-sm md:max-w-[65%] lg:max-w-[540px] ${firstOfGroup ? (out ? "rounded-tr-none" : "rounded-tl-none") : ""} ${out ? "bg-[#d9fdd3] dark:bg-[#005c4b] dark:text-[#e9edef]" : "bg-white dark:bg-[#202c33] dark:text-[#e9edef]"}`}
+        className={`group relative min-w-0 max-w-[85%] select-none rounded-lg px-2 py-1.5 shadow-sm transition-opacity duration-200 md:max-w-[65%] lg:max-w-[540px] ${m.status === "sending" ? "opacity-90" : "opacity-100"} ${firstOfGroup ? (out ? "rounded-tr-none" : "rounded-tl-none") : ""} ${out ? "bg-[#d9fdd3] dark:bg-[#005c4b] dark:text-[#e9edef]" : "bg-white dark:bg-[#202c33] dark:text-[#e9edef]"}`}
       >
         {firstOfGroup && (
           <span
@@ -347,14 +369,23 @@ export function MessageBubble({
         {src && m.type === "image" && (
           // WhatsApp-Web-sized image: ~330px wide, tall shots capped at ~440px
           // and cropped (object-cover), shrinking gracefully on small screens.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={src}
-            alt="attachment"
-            onClick={() => onPreview(src)}
-            className="mb-1 h-auto max-h-[440px] w-[330px] max-w-full cursor-pointer rounded-md object-cover"
-            loading="lazy"
-          />
+          <div className="relative mb-1">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={src}
+              alt="attachment"
+              onClick={() => onPreview(src)}
+              className={`h-auto max-h-[440px] w-[330px] max-w-full cursor-pointer rounded-md object-cover transition ${m.status === "sending" ? "brightness-75" : ""}`}
+              loading="lazy"
+            />
+            {m.status === "sending" && (
+              <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white shadow-lg backdrop-blur-xs">
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                </span>
+              </span>
+            )}
+          </div>
         )}
         {src && m.type === "sticker" && (
           // Stickers render small and uncropped, like WhatsApp.
@@ -379,6 +410,26 @@ export function MessageBubble({
             >
               <Download className="h-3.5 w-3.5" />
             </a>
+          </div>
+        )}
+        {/* Optimistic uploading document/audio placeholder while uploading to Meta */}
+        {(m.type === "document" || m.type === "audio") && !fileUrl && (
+          <div className="mb-1 flex w-64 max-w-full items-center gap-2.5 rounded-lg bg-black/5 p-2.5 dark:bg-white/8">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#00a884]/15 text-[#008069] dark:text-[#25d366]">
+              {m.status === "sending" ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <FileText className="h-5 w-5" />
+              )}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">
+                {m.filename || (m.type === "audio" ? "Voice / Audio" : "Document")}
+              </span>
+              <span className="block text-[11px] text-muted-foreground">
+                {m.status === "sending" ? "Uploading…" : m.text}
+              </span>
+            </span>
           </div>
         )}
         {/* Document: WhatsApp-style file card — click opens a preview tab, the
@@ -453,13 +504,40 @@ export function MessageBubble({
           {out && <Ticks m={m} />}
         </span>
         {out && m.status === "failed" && (
-          <p className="mt-0.5 px-1 text-[10px] text-red-500 wrap-anywhere">
-            Not delivered{m.statusError ? ` — ${m.statusError}` : ""}
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-2 px-1 text-[11px] text-red-500">
+            <span className="wrap-anywhere">
+              Not delivered{m.statusError ? ` — ${m.statusError}` : ""}
+            </span>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRetry(m);
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-red-500/12 px-2 py-0.5 font-semibold text-red-600 transition hover:bg-red-500/20 active:scale-95 dark:text-red-400"
+              >
+                <RotateCcw className="h-3 w-3" /> Retry
+              </button>
+            )}
+            {onDismiss && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDismiss(m);
+                }}
+                aria-label="Dismiss failed message"
+                className="rounded-full p-0.5 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
         )}
         {m.reaction && (
           <span
-            className={`absolute -bottom-3 ${out ? "right-1" : "left-1"} rounded-full border border-black/10 bg-white px-1.5 py-0.5 text-[13px] leading-none shadow-sm dark:border-white/10 dark:bg-[#233138]`}
+            className={`wa-react-pop absolute -bottom-3 ${out ? "right-1" : "left-1"} rounded-full border border-black/10 bg-white px-1.5 py-0.5 text-[13px] leading-none shadow-sm dark:border-white/10 dark:bg-[#233138]`}
           >
             {m.reaction}
           </span>

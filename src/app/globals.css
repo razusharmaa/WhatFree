@@ -133,18 +133,100 @@
     @apply font-sans;
   }
 }
-/* WhatsApp-like message entry + chat transitions */
+/* ============ WhatsApp-authentic motion language ============ */
+/* Outgoing bubbles spring from bottom-right (composer anchor); incoming from bottom-left. */
+@keyframes msgInOut {
+  0% { opacity: 0; transform: translate3d(10px, 14px, 0) scale(0.92); }
+  70% { opacity: 1; transform: translate3d(0, -1px, 0) scale(1.012); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes msgInIn {
+  0% { opacity: 0; transform: translate3d(-10px, 12px, 0) scale(0.94); }
+  70% { opacity: 1; transform: translate3d(0, -1px, 0) scale(1.01); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
 @keyframes msgIn {
-  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
-.msg-in { animation: msgIn 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
-
-@keyframes chatIn {
-  from { opacity: 0; transform: translateX(12px); }
-  to   { opacity: 1; transform: translateX(0); }
+.msg-in-out {
+  transform-origin: bottom right;
+  animation: msgInOut 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.chat-in { animation: chatIn 0.22s ease-out; }
+.msg-in-in {
+  transform-origin: bottom left;
+  animation: msgInIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.msg-in { animation: msgIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Status tick transitions: spinner -> sent check -> double check -> blue read pulse */
+@keyframes tickPop {
+  0% { opacity: 0; transform: scale(0.5) rotate(-14deg); }
+  65% { opacity: 1; transform: scale(1.18) rotate(2deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+@keyframes tickReadPop {
+  0% { transform: scale(0.88); }
+  50% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+.tick-pop { animation: tickPop 0.26s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.tick-read-pop { animation: tickReadPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+/* Composer Mic <-> Send icon spring morph */
+@keyframes waMorphBtn {
+  0% { opacity: 0; transform: scale(0.45) rotate(-32deg); }
+  70% { opacity: 1; transform: scale(1.12) rotate(4deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+.wa-morph-btn { animation: waMorphBtn 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+/* Reply bar, slash-template popup, and inline banners */
+@keyframes waSlideUp {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.wa-slide-up { animation: waSlideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* Conversation open slide-in (WhatsApp mobile push feel) & Admin screen fade */
+@keyframes chatIn {
+  from { opacity: 0; transform: translate3d(18px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.chat-in { animation: chatIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes waPageIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.wa-page-in { animation: waPageIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* Floating scroll-to-bottom button & emoji reaction spring pop */
+@keyframes waSpringPop {
+  0% { opacity: 0; transform: scale(0.45); }
+  70% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.wa-fab-in { animation: waSpringPop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.wa-react-pop { animation: waSpringPop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .msg-in-out,
+  .msg-in-in,
+  .msg-in,
+  .tick-pop,
+  .tick-read-pop,
+  .wa-morph-btn,
+  .wa-slide-up,
+  .chat-in,
+  .wa-page-in,
+  .wa-fab-in,
+  .wa-react-pop,
+  .badge-pop,
+  .row-in {
+    animation: none !important;
+  }
+}
 
 /* ============ WhatsApp Business skin ============ */
 

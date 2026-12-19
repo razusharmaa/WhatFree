@@ -6,7 +6,7 @@
 import * as React from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Loader2 } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { dayLabel } from "@/lib/format";
 import { MessageBubble } from "@/components/inbox/message-bubble";
 import type { Msg, MsgAction } from "@/components/inbox/types";
@@ -39,6 +39,8 @@ export function MessageList({
   blocked,
   chatKey,
   flashId,
+  onRetryMsg,
+  onDismissMsg,
 }: {
   messages: Msg[];
   msgsLoading: boolean;
@@ -57,6 +59,8 @@ export function MessageList({
   blocked: boolean;
   chatKey: string; // the open conversation's phone — resets the scroll pin
   flashId: string | null; // search-jump highlight target
+  onRetryMsg?: (m: Msg) => void;
+  onDismissMsg?: (m: Msg) => void;
 }) {
   const last = messages[messages.length - 1];
   const botTyping =
@@ -75,6 +79,7 @@ export function MessageList({
   const rootRef = React.useRef<HTMLDivElement>(null);
   const contentRef = React.useRef<HTMLDivElement>(null);
   const stickRef = React.useRef(true);
+  const [showJumpDown, setShowJumpDown] = React.useState(false);
   const viewport = () =>
     rootRef.current?.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]') || null;
 
@@ -90,11 +95,22 @@ export function MessageList({
     const v = viewport();
     if (!v) return;
     const onScroll = () => {
-      stickRef.current = v.scrollHeight - v.scrollTop - v.clientHeight < 120;
+      const gap = v.scrollHeight - v.scrollTop - v.clientHeight;
+      stickRef.current = gap < 120;
+      setShowJumpDown(gap > 220);
     };
+    onScroll();
     v.addEventListener("scroll", onScroll, { passive: true });
     return () => v.removeEventListener("scroll", onScroll);
   }, [chatKey]);
+
+  const scrollToBottom = () => {
+    const v = viewport();
+    if (!v) return;
+    stickRef.current = true;
+    setShowJumpDown(false);
+    v.scrollTo({ top: v.scrollHeight, behavior: "smooth" });
+  };
 
   // Content grew (new message, image finished loading…) → instantly re-pin.
   React.useEffect(() => {
@@ -110,7 +126,7 @@ export function MessageList({
   // ------------------------------------------------------------------------
 
   return (
-    <div ref={rootRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div ref={rootRef} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       <ScrollArea className="wa-wallpaper h-full min-h-0 flex-1 overflow-hidden">
         <div ref={contentRef} className="flex w-full flex-col px-3 py-4 md:px-[5%] lg:px-[7%]">
           {hasMore && messages.length > 0 && (
@@ -159,6 +175,8 @@ export function MessageList({
                       firstOfGroup={firstOfGroup}
                       animate={!initialIds.has(m.id)}
                       flash={flashId === m.id}
+                      onRetry={m.id.startsWith("local-") ? onRetryMsg : undefined}
+                      onDismiss={m.id.startsWith("local-") ? onDismissMsg : undefined}
                     />
                   </React.Fragment>
                 );
@@ -187,6 +205,17 @@ export function MessageList({
           )}
         </div>
       </ScrollArea>
+      {showJumpDown && (
+        <button
+          type="button"
+          onClick={scrollToBottom}
+          aria-label="Scroll to latest message"
+          title="Latest messages"
+          className="wa-fab-in absolute bottom-4 right-4 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-black/8 bg-white text-[#54656f] shadow-md transition hover:bg-[#f5f6f6] active:scale-90 dark:border-white/10 dark:bg-[#202c33] dark:text-[#aebac1] dark:hover:bg-[#2a3942]"
+        >
+          <ChevronDown className="h-5 w-5" />
+        </button>
+      )}
     </div>
   );
 }

@@ -265,7 +265,7 @@ export function AdminShell({
             </div>
           </header>
           <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-6 lg:p-8">
-            <div className="mx-auto w-full max-w-6xl">
+            <div key={pathname} className="wa-page-in mx-auto w-full max-w-6xl">
               <ConfigProvider enabled={role === "admin"}>{children}</ConfigProvider>
             </div>
           </div>

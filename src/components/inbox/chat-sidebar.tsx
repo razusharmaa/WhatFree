@@ -52,6 +52,7 @@ import {
   Wrench,
   Settings,
   SlidersHorizontal,
+  Loader2,
 } from "lucide-react";
 import { initials, timeShort } from "@/lib/format";
 import type { Chat, Hit, ChatFilter, Label } from "@/components/inbox/types";
@@ -239,6 +240,7 @@ export function ChatSidebar({
   chats,
   chatsLoaded,
   active,
+  sendingPhones,
   onOpenChat,
   notify,
   onToggleNotify,
@@ -275,6 +277,7 @@ export function ChatSidebar({
   chats: Chat[];
   chatsLoaded: boolean;
   active: string | null;
+  sendingPhones?: Set<string>;
   onOpenChat: (phone: string) => void;
   /** Commerce module switch (Admin → Features) — hides Orders/Products. */
   commerceOn: boolean;
@@ -559,7 +562,7 @@ export function ChatSidebar({
             <button
               key={c.phone}
               onClick={() => onOpenChat(c.phone)}
-              className={`flex w-full items-center gap-3 border-b border-black/5 px-3 py-3 text-left transition-colors hover:bg-[#f5f6f6] focus-visible:bg-[#f5f6f6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00a884] dark:border-[#222d34]/60 dark:hover:bg-[#202c33] dark:focus-visible:bg-[#202c33] ${active === c.phone ? "bg-[#f0f2f5] dark:bg-[#2a3942]" : ""}`}
+              className={`flex w-full items-center gap-3 border-b border-black/5 px-3 py-3 text-left transition-all duration-150 hover:bg-[#f5f6f6] active:scale-[0.99] focus-visible:bg-[#f5f6f6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00a884] dark:border-[#222d34]/60 dark:hover:bg-[#202c33] dark:focus-visible:bg-[#202c33] ${active === c.phone ? "bg-[#f0f2f5] dark:bg-[#2a3942]" : ""}`}
             >
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#00a884]/15 font-semibold text-[#008069] dark:text-[#25d366]">
                 {initials(c.name, c.phone)}
@@ -580,8 +583,15 @@ export function ChatSidebar({
                   <p
                     className={`truncate text-sm ${c.unread ? "text-foreground" : "text-muted-foreground"}`}
                   >
-                    {c.lastBy !== "customer" && (
-                      <span className="text-[#008069] dark:text-[#25d366]">↩ </span>
+                    {sendingPhones?.has(c.phone) ? (
+                      <Loader2
+                        aria-label="Sending"
+                        className="mr-1 inline h-3 w-3 animate-spin text-[#00a884]"
+                      />
+                    ) : (
+                      c.lastBy !== "customer" && (
+                        <span className="text-[#008069] dark:text-[#25d366]">↩ </span>
+                      )
                     )}
                     {c.lastText}
                   </p>

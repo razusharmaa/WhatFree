@@ -49,7 +49,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
   }
 
   const db = await getDb();
-  await db.collection("wachats").insertOne({
+  const doc = {
     phone,
     name: "",
     direction: "out",
@@ -62,7 +62,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
     status: "sent",
     statusRank: 1,
     createdAt: new Date().toISOString(),
-  });
+  };
+  const ins = await db.collection("wachats").insertOne(doc);
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({
+    ok: true,
+    id: String(ins.insertedId),
+    wamid: doc.wamid,
+    imageUrl: url,
+    createdAt: doc.createdAt,
+  });
 }
