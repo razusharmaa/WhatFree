@@ -40,6 +40,87 @@ export function isPushSupported(): boolean {
   );
 }
 
+export type LockScreenReadiness = {
+  https: boolean;
+  supported: boolean;
+  permission: NotificationPermission | "unsupported";
+  swActive: boolean;
+  standalone: boolean;
+  isIOS: boolean;
+  isAndroid: boolean;
+};
+
+/** Inspect browser/PWA conditions that govern locked-screen Web Push delivery. */
+export async function getLockScreenReadiness(): Promise<LockScreenReadiness> {
+  if (typeof window === "undefined") {
+    return {
+      https: true,
+      supported: true,
+      permission: "default",
+      swActive: false,
+      standalone: false,
+      isIOS: false,
+      isAndroid: false,
+    };
+  }
+  const ua = navigator.userAgent || "";
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const isAndroid = /Android/i.test(ua);
+  const https =
+    window.isSecureContext ||
+    window.location.protocol === "https:" ||
+    window.location.hostname === "localhost";
+  const supported = isPushSupported();
+  const permission: NotificationPermission | "unsupported" =
+    typeof Notification !== "undefined" ? Notification.permission : "unsupported";
+  const standalone =
+    window.matchMedia?.("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  let swActive = false;
+  if ("serviceWorker" in navigator) {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration("/");
+      swActive = !!reg?.active;
+    } catch {
+      swActive = false;
+    }
+  }
+  return { https, supported, permission, swActive, standalone, isIOS, isAndroid };
+}
+
+/** Current browser's PushSubscription endpoint URL, or "" if not subscribed. */
+export async function getCurrentPushEndpoint(): Promise<string> {
+  if (!isPushSupported()) return "";
+  try {
+    const reg = await navigator.serviceWorker.getRegistration("/");
+    const sub = await reg?.pushManager.getSubscription();
+    return sub?.endpoint || "";
+  } catch {
+    return "";
+  }
+}
+
+/** Revoke any enrolled push device by endpoint (also unsubscribes locally if it is this device). */
+export async function revokePushDevice(endpoint: string): Promise<boolean> {
+  const res = await fetch("/api/push/subscribe", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ endpoint }),
+  });
+  if (!res.ok) return false;
+  try {
+    const localEndpoint = await getCurrentPushEndpoint();
+    if (localEndpoint && localEndpoint === endpoint) {
+      const reg = await navigator.serviceWorker.getRegistration("/");
+      const sub = await reg?.pushManager.getSubscription();
+      await sub?.unsubscribe().catch(() => {});
+    }
+  } catch {
+    /* ignore */
+  }
+  return true;
+}
+
 async function ensureActiveSub(serverKey: string): Promise<PushSubscription> {
   const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
   await navigator.serviceWorker.ready;

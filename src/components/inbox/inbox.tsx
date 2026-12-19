@@ -70,6 +70,7 @@ import { TemplatesDialog } from "@/components/inbox/dialogs/templates-dialog";
 import { BroadcastDialog } from "@/components/inbox/dialogs/broadcast-dialog";
 import { AiDialog } from "@/components/inbox/dialogs/ai-dialog";
 import { BusinessToolsDialog, StatsDialog } from "@/components/inbox/dialogs/settings-dialogs";
+import { NotificationCenterDialog } from "@/components/inbox/dialogs/notification-center-dialog";
 import {
   MessageActionsDialog,
   ForwardDialog,
@@ -177,6 +178,7 @@ export function Inbox() {
   const [logoutOpen, setLogoutOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [notify, setNotify] = React.useState(false);
+  const [notifyOpen, setNotifyOpen] = React.useState(false);
   const [soundOn, setSoundOn] = React.useState(true);
   const notifyRef = React.useRef(false);
   notifyRef.current = notify;
@@ -1907,6 +1909,7 @@ export function Inbox() {
           onOpenChat={openChat}
           notify={notify}
           onToggleNotify={notify ? disableNotify : enableNotify}
+          onOpenNotifyCenter={() => setNotifyOpen(true)}
           soundOn={soundOn}
           onToggleSound={toggleSound}
           themeMode={themeMode}
@@ -2370,6 +2373,16 @@ export function Inbox() {
             proceed,
           )
         }
+      />
+
+      {/* Per-user Notification Center (lock-screen test, scope, quiet hours, devices) */}
+      <NotificationCenterDialog
+        open={notifyOpen}
+        onOpenChange={setNotifyOpen}
+        notify={notify}
+        onToggleNotify={notify ? disableNotify : enableNotify}
+        soundOn={soundOn}
+        onToggleSound={toggleSound}
       />
 
       {/* Fullscreen preview */}

@@ -24,6 +24,13 @@ export type AppConfig = {
   vapidPublicKey: string;
   vapidPrivateKey: string; // secret
   webpushContact: string;
+  // External lock-screen fallback channels (optional — Telegram Bot & ntfy/Webhook)
+  notifyTelegramOn: string; // "true" / ""
+  notifyTelegramBotToken: string; // secret
+  notifyTelegramChatId: string;
+  notifyWebhookOn: string; // "true" / ""
+  notifyWebhookUrl: string;
+  notifyWebhookSecret: string; // secret
   rpId: string;
   webauthnOrigin: string;
   accountLinkApi: string;
@@ -65,6 +72,8 @@ const SECRET_FIELDS: (keyof AppConfig)[] = [
   "cloudinaryApiKey",
   "cloudinaryApiSecret",
   "vapidPrivateKey",
+  "notifyTelegramBotToken",
+  "notifyWebhookSecret",
   "internalApiKey",
   "googleClientSecret",
   "workerKey",
@@ -88,6 +97,12 @@ const ENV: Record<keyof AppConfig, string> = {
   vapidPublicKey: process.env.VAPID_PUBLIC_KEY || "",
   vapidPrivateKey: process.env.VAPID_PRIVATE_KEY || "",
   webpushContact: process.env.WEBPUSH_CONTACT || "",
+  notifyTelegramOn: process.env.NOTIFY_TELEGRAM_ON || "",
+  notifyTelegramBotToken: process.env.NOTIFY_TELEGRAM_BOT_TOKEN || "",
+  notifyTelegramChatId: process.env.NOTIFY_TELEGRAM_CHAT_ID || "",
+  notifyWebhookOn: process.env.NOTIFY_WEBHOOK_ON || "",
+  notifyWebhookUrl: process.env.NOTIFY_WEBHOOK_URL || "",
+  notifyWebhookSecret: process.env.NOTIFY_WEBHOOK_SECRET || "",
   rpId: process.env.RP_ID || "",
   webauthnOrigin: process.env.WEBAUTHN_ORIGIN || "",
   accountLinkApi: process.env.ACCOUNT_LINK_API || "",

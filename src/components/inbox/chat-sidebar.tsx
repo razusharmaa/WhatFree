@@ -242,6 +242,7 @@ export function ChatSidebar({
   onOpenChat,
   notify,
   onToggleNotify,
+  onOpenNotifyCenter,
   soundOn,
   onToggleSound,
   themeMode,
@@ -279,6 +280,7 @@ export function ChatSidebar({
   commerceOn: boolean;
   notify: boolean;
   onToggleNotify: () => void;
+  onOpenNotifyCenter: () => void;
   soundOn: boolean;
   onToggleSound: () => void;
   themeMode: ThemeMode;
@@ -312,13 +314,13 @@ export function ChatSidebar({
           {businessNumber && <p className="text-[11px] text-white/75">{businessNumber}</p>}
         </div>
         <button
-          onClick={onToggleNotify}
+          onClick={onOpenNotifyCenter}
           title={
             notify
-              ? "Instant push notifications ON (click to turn off)"
-              : "Enable instant push notifications"
+              ? "Notifications ON — click to manage lock-screen & quiet-hour settings"
+              : "Enable instant lock-screen notifications"
           }
-          aria-label={notify ? "Disable push notifications" : "Enable push notifications"}
+          aria-label="Notification settings"
           className="relative rounded-full p-2 transition hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         >
           {notify ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5 opacity-80" />}
@@ -454,6 +456,9 @@ export function ChatSidebar({
                   {soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}{" "}
                   Notification sound
                 </DropdownMenuCheckboxItem>
+                <DropdownMenuItem onClick={onOpenNotifyCenter}>
+                  <SlidersHorizontal className="h-4 w-4" /> Notification settings…
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 {/* The label must live INSIDE the radio group — Base UI's
                     GroupLabel reads its context from Menu.Group/RadioGroup. */}

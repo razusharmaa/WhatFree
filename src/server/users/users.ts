@@ -173,6 +173,14 @@ export async function updateUser(
   }
   if (Object.keys(set).length === 0) return;
   await db.collection("wa_users").updateOne({ _id: new ObjectId(id) }, { $set: set });
+  // Revoke push subscriptions immediately when an account is disabled so they
+  // stop receiving customer messages on locked devices.
+  if (patch.disabled === true) {
+    await db
+      .collection("wa_push_subs")
+      .deleteMany({ userId: id })
+      .catch(() => {});
+  }
 }
 
 export async function deleteUser(id: string) {
@@ -188,4 +196,12 @@ export async function deleteUser(id: string) {
   }
   await db.collection("wa_users").deleteOne({ _id: new ObjectId(id) });
   await db.collection("wa_sessions").deleteMany({ userId: id }); // log them out
+  await db
+    .collection("wa_push_subs")
+    .deleteMany({ userId: id })
+    .catch(() => {});
+  await db
+    .collection("wa_user_notify_prefs")
+    .deleteOne({ userId: id })
+    .catch(() => {});
 }

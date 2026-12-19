@@ -34,7 +34,7 @@ import { getBooking, matchesBookingTrigger } from "@/server/booking/booking";
 import { handleBookingTap, startBooking } from "@/server/booking/booking-engine";
 import { getAiConfig, askAi, askDirectAi } from "@/server/config/ai-config";
 import { getAppConfig } from "@/server/config/app-config";
-import { emitInboundEvent, sendPushNotification } from "@/server/notifications/notify";
+import { emitInboundEvent, dispatchInboundNotification } from "@/server/notifications/notify";
 import { reopenOnInbound, autoRouteConversation } from "@/server/inbox/conversation";
 import {
   getAutomation,
@@ -547,16 +547,23 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
     createdAt: createdAtIso,
   });
 
-  // Fire high-urgency push in parallel with workflow updates so devices wake immediately.
-  await Promise.all([
+  // Re-open / auto-route first so per-user scope ("assigned to me") sees the live owner.
+  const [, routedTo] = await Promise.all([
     reopenOnInbound(db, from).catch(() => {}),
-    autoRouteConversation(db, from, type === "text" ? text : "").catch(() => {}),
-    !settings?.muted
-      ? sendPushNotification(db, { title: displayName, body: previewText, phone: from }).catch(
-          () => {},
-        )
-      : Promise.resolve(),
+    autoRouteConversation(db, from, type === "text" ? text : "").catch(() => ""),
   ]);
+  const assignedTo = String(routedTo || settings?.assignedTo || "");
+
+  if (!settings?.muted) {
+    await dispatchInboundNotification(db, {
+      kind: "message",
+      title: displayName,
+      body: previewText,
+      phone: from,
+      assignedTo,
+      badge: 1,
+    }).catch(() => {});
+  }
 
   // ---- Growth attribution (Service I, #53/#54) ---------------------------
   // Runs before any auto-reply so the source is recorded even if the customer
@@ -767,12 +774,15 @@ export async function handleInboundMessage(msg: WaMessage, name: string) {
           { $set: { phone: from, aiEnabled: false, status: "open" } },
           { upsert: true },
         );
-      await autoRouteConversation(db, from, text); // owner via routing rules / round-robin
-      await sendPushNotification(db, {
+      const handoffOwner = await autoRouteConversation(db, from, text); // owner via routing rules / round-robin
+      await dispatchInboundNotification(db, {
+        kind: "handoff",
         title: "🙋 Agent requested",
         body: `${settings?.customName || name || "+" + from} wants to talk to a human`,
         phone: from,
+        assignedTo: String(handoffOwner || assignedTo),
         tag: `wa-handoff-${from}`,
+        badge: 1,
       }).catch(() => {});
       const h = await sendText(from, auto.handoff.reply);
       await chats.insertOne({

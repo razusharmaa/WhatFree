@@ -77,6 +77,12 @@ async function ensureIndexes(db: Db): Promise<void> {
       db.collection("wa_form_sessions").createIndex({ phone: 1 }, { unique: true }),
       db.collection("wa_form_submissions").createIndex({ createdAt: -1 }),
       db.collection("wa_form_submissions").createIndex({ formId: 1, createdAt: -1 }),
+      // instant notifications: user-bound devices, per-user prefs, and 7-day health log
+      db.collection("wa_push_subs").createIndex({ endpoint: 1 }, { unique: true }),
+      db.collection("wa_push_subs").createIndex({ userId: 1 }),
+      db.collection("wa_user_notify_prefs").createIndex({ userId: 1 }, { unique: true }),
+      db.collection("wa_push_log").createIndex({ createdAt: -1 }),
+      db.collection("wa_push_log").createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
     ]);
   } catch {
     /* best-effort: never block or fail a request on index creation */
