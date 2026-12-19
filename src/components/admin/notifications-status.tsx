@@ -113,7 +113,11 @@ export function NotificationsStatus() {
                 : "bg-muted text-muted-foreground",
             )}
           >
-            {deviceOn ? <CheckCircle2 className="h-4.5 w-4.5" /> : <BellOff className="h-4.5 w-4.5" />}
+            {deviceOn ? (
+              <CheckCircle2 className="h-4.5 w-4.5" />
+            ) : (
+              <BellOff className="h-4.5 w-4.5" />
+            )}
           </span>
           <div className="min-w-0">
             <p className="text-sm font-medium">This device</p>

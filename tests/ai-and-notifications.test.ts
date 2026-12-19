@@ -1,4 +1,12 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+
+// Prevent mongo.ts's import-time MONGODB_URI check when importing pure helpers.
+vi.mock("@/server/db/mongo", () => ({
+  getDb: () => {
+    throw new Error("DB not used in pure unit tests");
+  },
+}));
+
 import { extractWebhookReply } from "@/server/config/ai-config";
 import {
   normalizeWebPushContact,
