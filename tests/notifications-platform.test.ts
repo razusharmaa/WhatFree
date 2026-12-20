@@ -22,6 +22,7 @@ import {
   buildTelegramPayload,
   escapeTelegramHtml,
   isNtfyUrl,
+  sendTelegramAlert,
 } from "@/server/notifications/channels";
 
 describe("Declarative Web Push (web_push: 8030) payload builder", () => {
@@ -128,13 +129,23 @@ describe("per-user notification preferences & quiet hours", () => {
   it("filters routing scopes accurately (mine vs handoff vs test)", () => {
     const mine = sanitizeUserNotifyPrefs({ scope: "mine" });
     expect(
-      shouldNotifyUser(mine, { eventKind: "message", assignedTo: "sam", username: "sam", tz: "UTC" }),
+      shouldNotifyUser(mine, {
+        eventKind: "message",
+        assignedTo: "sam",
+        username: "sam",
+        tz: "UTC",
+      }),
     ).toBe(true);
     expect(
       shouldNotifyUser(mine, { eventKind: "message", assignedTo: "", username: "sam", tz: "UTC" }),
     ).toBe(true);
     expect(
-      shouldNotifyUser(mine, { eventKind: "message", assignedTo: "alex", username: "sam", tz: "UTC" }),
+      shouldNotifyUser(mine, {
+        eventKind: "message",
+        assignedTo: "alex",
+        username: "sam",
+        tz: "UTC",
+      }),
     ).toBe(false);
 
     const handoffOnly = sanitizeUserNotifyPrefs({ scope: "handoff" });
@@ -191,5 +202,37 @@ describe("external fallback channels (Telegram + ntfy / webhook)", () => {
     expect(jsonReq.mode).toBe("json");
     expect(jsonReq.headers.Authorization).toBe("Bearer xyz");
     expect(JSON.parse(jsonReq.body).event).toBe("whatsapp.message");
+  });
+
+  it("rejects malformed Telegram tokens and preserves literal colon in Telegram Bot API URL", async () => {
+    const bad = await sendTelegramAlert("not-a-valid-token", "12345", {
+      kind: "test",
+      title: "Test",
+      body: "Hello",
+      url: "https://example.com",
+      ts: 1700000000000,
+    });
+    expect(bad.ok).toBe(false);
+    expect(bad.error).toContain("Invalid Telegram bot token");
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    try {
+      const ok = await sendTelegramAlert("123456789:ABCdefGHI_jklMNOpqrSTUvwx", "999", {
+        kind: "test",
+        title: "Test",
+        body: "Hello",
+        url: "https://example.com",
+        ts: 1700000000000,
+      });
+      expect(ok.ok).toBe(true);
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "https://api.telegram.org/bot123456789:ABCdefGHI_jklMNOpqrSTUvwx/sendMessage",
+        expect.any(Object),
+      );
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });

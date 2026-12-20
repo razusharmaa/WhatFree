@@ -519,7 +519,13 @@ export function Composer({
                 onTyped();
               }}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && (noteMode || !slashActive)) {
+                if (
+                  e.key === "Enter" &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing &&
+                  !e.repeat &&
+                  (noteMode || !slashActive)
+                ) {
                   e.preventDefault();
                   submit();
                 }

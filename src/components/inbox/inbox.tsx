@@ -134,6 +134,15 @@ export function Inbox() {
   const [hits, setHits] = React.useState<Hit[]>([]);
   const [searching, setSearching] = React.useState(false);
   const [draft, setDraft] = React.useState("");
+  // Synchronous draft mirror prevents same-frame double-Enter / double-click sends.
+  const draftRef = React.useRef("");
+  const updateDraft = React.useCallback((next: string | ((prev: string) => string)) => {
+    setDraft((prev) => {
+      const resolved = typeof next === "function" ? next(prev) : next;
+      draftRef.current = resolved;
+      return resolved;
+    });
+  }, []);
   const [sending] = React.useState(false);
   // Per-phone optimistic outbox: lets you hit Send (bubble pops in with spinner
   // at 0ms), press Back, and reply to another customer while delivery finishes.
@@ -337,24 +346,25 @@ export function Inbox() {
       const incoming: Msg[] = data.messages || [];
       // Reconcile any optimistic outbox bubbles that have now landed on the server;
       // mark their real ids as already-seen so they never replay the entrance animation.
-      const phoneOutbox = outboxRef.current[phone] || [];
-      if (phoneOutbox.length > 0) {
-        const { remaining, pruned } = pruneReconciledOutbox(phoneOutbox, incoming);
-        if (pruned.length > 0) {
-          for (const p of pruned) {
-            if (p.serverId) initialIdsRef.current.add(p.serverId);
-            if (p.localBlobUrl) URL.revokeObjectURL(p.localBlobUrl);
-          }
-          setOutbox((prev) => {
-            if (remaining.length === 0) {
-              const next = { ...prev };
-              delete next[phone];
-              return next;
-            }
-            return { ...prev, [phone]: remaining };
-          });
+      setOutbox((prev) => {
+        const phoneOutbox = prev[phone];
+        if (!phoneOutbox || phoneOutbox.length === 0) return prev;
+        const { remaining, pruned, matchedServerIds } = pruneReconciledOutbox(
+          phoneOutbox,
+          incoming,
+        );
+        if (pruned.length === 0) return prev;
+        for (const id of matchedServerIds) initialIdsRef.current.add(id);
+        for (const p of pruned) {
+          if (p.serverId) initialIdsRef.current.add(p.serverId);
+          if (p.localBlobUrl) URL.revokeObjectURL(p.localBlobUrl);
         }
-      }
+        const next = { ...prev };
+        if (remaining.length === 0) delete next[phone];
+        else next[phone] = remaining;
+        outboxRef.current = next;
+        return next;
+      });
       // when refreshing over a cache, keep the cached id-set so messages that
       // arrived while away still animate in (only new ids animate)
       if (fresh && !hadCacheRef.current) initialIdsRef.current = new Set(incoming.map((m) => m.id));
@@ -597,29 +607,37 @@ export function Inbox() {
     setChatHits([]);
     setChatHitsTotal(0);
     setFlashId(null);
-    loadMessages(active, true);
-    fetch(`/api/chats/${encodeURIComponent(active)}/ai`)
-      .then((r) => r.json())
-      .then((d) => setAiEnabled(d.aiEnabled !== false))
-      .catch(() => {});
-    fetch(`/api/chats/${encodeURIComponent(active)}/meta`)
+    const phone = active;
+    loadMessages(phone, true);
+    fetch(`/api/chats/${encodeURIComponent(phone)}/ai`)
       .then((r) => r.json())
       .then((d) => {
+        if (activeRef.current !== phone) return;
+        setAiEnabled(d.aiEnabled !== false);
+      })
+      .catch(() => {});
+    fetch(`/api/chats/${encodeURIComponent(phone)}/meta`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (activeRef.current !== phone) return;
         setMuted(!!d.muted);
         setConvAssigned(d.assignedTo || "");
         setConvStatus(d.status === "pending" || d.status === "resolved" ? d.status : "open");
         setConvSnooze(d.snoozeUntil || "");
       })
       .catch(() => {});
-    fetch(`/api/chats/${encodeURIComponent(active)}/block`)
+    fetch(`/api/chats/${encodeURIComponent(phone)}/block`)
       .then((r) => r.json())
-      .then((d) => setBlocked(!!d.blocked))
+      .then((d) => {
+        if (activeRef.current !== phone) return;
+        setBlocked(!!d.blocked);
+      })
       .catch(() => {});
-    refreshScheduledCount(active);
-    fetch(`/api/chats/${encodeURIComponent(active)}/read`, { method: "POST" })
+    refreshScheduledCount(phone);
+    fetch(`/api/chats/${encodeURIComponent(phone)}/read`, { method: "POST" })
       .then(() => loadChats())
       .catch(() => {});
-    const t = setInterval(() => loadMessages(active), 4000);
+    const t = setInterval(() => loadMessages(phone), 4000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, loadMessages]);
@@ -849,9 +867,10 @@ export function Inbox() {
     } else toast.error("Could not update");
   };
 
-  // Central Cloud API cost guard: if Admin → WhatsApp charge warning is ON and
-  // this send could incur Meta charges or fail outside the 24h window, pause and
-  // show the warning modal (Open in WhatsApp Business for free / Cancel / Force send).
+  // Central Cloud API cost guard: returns `true` when sending is safe (caller
+  // proceeds immediately — NEVER calls `onForceSend` here!), or opens the
+  // warning modal and returns `false` (invoking `onForceSend` ONLY if the user
+  // explicitly clicks "Force send").
   const guardCharge = (
     opts: {
       kind: SendKind;
@@ -862,12 +881,9 @@ export function Inbox() {
       actionLabel?: string;
       nowMs?: number;
     },
-    proceed: () => void,
+    onForceSend: () => void,
   ): boolean => {
-    if (!chargeGuardOn) {
-      proceed();
-      return true;
-    }
+    if (!chargeGuardOn) return true;
     const targetPhone = opts.phone ? opts.phone.replace(/[^\d]/g, "") : "";
     const chatMatch = targetPhone ? chats.find((c) => c.phone === targetPhone) : undefined;
     const isActiveTarget = !!targetPhone && targetPhone === active;
@@ -885,23 +901,24 @@ export function Inbox() {
       recipientCount: opts.recipientCount,
       nowMs: opts.nowMs,
     });
-    if (!risk.risky) {
-      proceed();
-      return true;
-    }
+    if (!risk.risky) return true;
     setChargeWarn({
       risk,
       phone: targetPhone || undefined,
       prefillText: opts.prefillText,
       actionLabel: opts.actionLabel,
-      onForceSend: proceed,
+      onForceSend,
     });
     return false;
   };
 
   // ---- Per-phone optimistic outbox mutations --------------------------------
   const enqueueOutbox = (phone: string, item: OutboxItem, bumpSidebar = true) => {
-    setOutbox((prev) => ({ ...prev, [phone]: [...(prev[phone] || []), item] }));
+    setOutbox((prev) => {
+      const next = { ...prev, [phone]: [...(prev[phone] || []), item] };
+      outboxRef.current = next;
+      return next;
+    });
     if (bumpSidebar) {
       setChats((prev) =>
         bumpChatPreview(prev, phone, {
@@ -923,6 +940,7 @@ export function Inbox() {
       mediaId?: string;
     },
   ) => {
+    if (server.id) initialIdsRef.current.add(server.id);
     const existing = (outboxRef.current[phone] || []).find((it) => it.clientId === clientId);
     const confirmed: Msg | null = existing
       ? {
@@ -940,7 +958,7 @@ export function Inbox() {
     setOutbox((prev) => {
       const list = prev[phone];
       if (!list) return prev;
-      return {
+      const next = {
         ...prev,
         [phone]: list.map((it) => {
           if (it.clientId !== clientId) return it;
@@ -956,6 +974,8 @@ export function Inbox() {
           return { ...it, serverId: server.id || it.serverId, msg: updated, retry: undefined };
         }),
       };
+      outboxRef.current = next;
+      return next;
     });
     // Keep cache fresh even if the agent already switched to another customer.
     if (confirmed && phone !== activeRef.current) {
@@ -975,7 +995,7 @@ export function Inbox() {
     setOutbox((prev) => {
       const list = prev[phone];
       if (!list) return prev;
-      return {
+      const next = {
         ...prev,
         [phone]: list.map((it) =>
           it.clientId === clientId
@@ -983,6 +1003,8 @@ export function Inbox() {
             : it,
         ),
       };
+      outboxRef.current = next;
+      return next;
     });
     const who = chats.find((c) => c.phone === phone)?.name || "+" + phone;
     toast.error(activeRef.current === phone ? errorMsg : `Failed to send to ${who}: ${errorMsg}`);
@@ -993,12 +1015,11 @@ export function Inbox() {
     if (existing?.localBlobUrl) URL.revokeObjectURL(existing.localBlobUrl);
     setOutbox((prev) => {
       const rest = (prev[phone] || []).filter((it) => it.clientId !== clientId);
-      if (rest.length === 0) {
-        const next = { ...prev };
-        delete next[phone];
-        return next;
-      }
-      return { ...prev, [phone]: rest };
+      const next = { ...prev };
+      if (rest.length === 0) delete next[phone];
+      else next[phone] = rest;
+      outboxRef.current = next;
+      return next;
     });
   };
 
@@ -1016,26 +1037,31 @@ export function Inbox() {
     force = false,
     targetPhoneArg?: string,
     replySnapArg?: Msg | null,
+    clearDraft = true,
   ) => {
     const phone = targetPhoneArg || active;
-    const text = (textArg ?? draft).trim();
+    const fromComposer = textArg === undefined;
+    const text = (fromComposer ? draftRef.current : textArg).trim();
     if (!text || !phone) return;
+    const replySnapshot = replySnapArg !== undefined ? replySnapArg : replyTo;
     if (
       !force &&
       !guardCharge(
         { kind: "freeform", phone, prefillText: text, actionLabel: "Force send" },
-        () => void sendText(text, true, phone, replySnapArg ?? replyTo),
+        () => void sendText(text, true, phone, replySnapshot, true),
       )
     ) {
       return;
     }
-    const fromDraft = textArg === undefined && !targetPhoneArg;
-    const replySnapshot = replySnapArg !== undefined ? replySnapArg : replyTo;
     const replyPreview = replySnapshot ? (replySnapshot.text || "📷 Photo").slice(0, 120) : "";
 
-    // Instant optimistic UX: clear input + show bubble with spinner at 0ms.
-    if (fromDraft) setDraft("");
-    if (phone === activeRef.current) setReplyTo(null);
+    // Instant optimistic UX: clear input synchronously so rapid double-clicks/Enter
+    // within the same frame cannot enqueue a duplicate send.
+    if (clearDraft && phone === activeRef.current) {
+      draftRef.current = "";
+      setDraft("");
+      setReplyTo(null);
+    }
 
     const clientId = nextClientId();
     const optimistic = createOptimisticMsg({ type: "text", text, replyPreview }, clientId);
@@ -1043,7 +1069,7 @@ export function Inbox() {
       clientId,
       phone,
       msg: optimistic,
-      retry: () => void sendText(text, true, phone, replySnapshot),
+      retry: () => void sendText(text, true, phone, replySnapshot, false),
     });
 
     try {
@@ -1171,9 +1197,10 @@ export function Inbox() {
       `/api/chats/${encodeURIComponent(active)}/message?id=${[...ids].join(",")}`,
       { method: "DELETE" },
     );
-    if (res.ok)
+    if (res.ok) {
       toast.success(msgs.length > 1 ? `${msgs.length} messages deleted` : "Message deleted");
-    else {
+      loadChats();
+    } else {
       toast.error("Delete failed");
       loadMessages(active, true);
     }
@@ -1443,7 +1470,7 @@ export function Inbox() {
         method: "POST",
       });
       const d = await res.json().catch(() => ({}));
-      if (res.ok && d.suggestion) setDraft(d.suggestion);
+      if (res.ok && d.suggestion) updateDraft(d.suggestion);
       else toast.error(d.error || "Could not generate a suggestion");
     } catch {
       toast.error("Could not generate a suggestion");
@@ -1465,7 +1492,7 @@ export function Inbox() {
         body: JSON.stringify({ text: draft, action }),
       });
       const d = await res.json().catch(() => ({}));
-      if (res.ok && d.text) setDraft(d.text);
+      if (res.ok && d.text) updateDraft(d.text);
       else toast.error(d.error || "Rewrite failed");
     } catch {
       toast.error("Rewrite failed");
@@ -1537,9 +1564,13 @@ export function Inbox() {
   // Private note (#4): optimistic yellow card in timeline, never sent to WhatsApp.
   const sendNote = async (textArg?: string, targetPhoneArg?: string) => {
     const phone = targetPhoneArg || active;
-    const text = (textArg ?? draft).trim();
+    const fromComposer = textArg === undefined;
+    const text = (fromComposer ? draftRef.current : textArg).trim();
     if (!phone || !text) return;
-    if (textArg === undefined && !targetPhoneArg) setDraft("");
+    if (fromComposer) {
+      draftRef.current = "";
+      setDraft("");
+    }
 
     const clientId = nextClientId();
     const optimistic = createOptimisticMsg(
@@ -1695,20 +1726,27 @@ export function Inbox() {
     } else toast.error(d.error || "Send failed");
   };
 
-  const sendTemplate = async (t: Tpl, force = false, targetPhoneArg?: string) => {
+  const sendTemplate = async (
+    t: Tpl,
+    force = false,
+    targetPhoneArg?: string,
+    stripSlash = true,
+  ) => {
     const phone = targetPhoneArg || active;
     if (!phone) return;
     if (
       !force &&
       !guardCharge(
         { kind: "freeform", phone, prefillText: t.text, actionLabel: "Force send" },
-        () => void sendTemplate(t, true, phone),
+        () => void sendTemplate(t, true, phone, true),
       )
     ) {
       return;
     }
     // Strip only the trailing "/query" token right away so the input feels instant.
-    if (!targetPhoneArg) setDraft((d) => d.replace(/(?:^|\s)\/[^/\s]*$/, "").trimEnd());
+    if (stripSlash && phone === activeRef.current) {
+      updateDraft((d) => d.replace(/(?:^|\s)\/[^/\s]*$/, "").trimEnd());
+    }
 
     const clientId = nextClientId();
     const optimistic = createOptimisticMsg(
@@ -1723,7 +1761,7 @@ export function Inbox() {
       clientId,
       phone,
       msg: optimistic,
-      retry: () => void sendTemplate(t, true, phone),
+      retry: () => void sendTemplate(t, true, phone, false),
     });
 
     try {
@@ -1749,7 +1787,7 @@ export function Inbox() {
   };
   const confirmSendImage = async (
     force = false,
-    retryPayload?: { phone: string; file: File; caption: string },
+    retryPayload?: { phone: string; file: File; caption: string; fromModal?: boolean },
   ) => {
     const phone = retryPayload?.phone || active;
     const file = retryPayload?.file || pendingImg?.file;
@@ -1759,15 +1797,18 @@ export function Inbox() {
       !force &&
       !guardCharge(
         { kind: "freeform", phone, prefillText: caption, actionLabel: "Force send" },
-        () => void confirmSendImage(true, { phone, file, caption }),
+        () => void confirmSendImage(true, { phone, file, caption, fromModal: true }),
       )
     ) {
       return;
     }
 
-    // Close preview immediately and show optimistic local image with upload spinner.
-    const localBlobUrl = retryPayload ? URL.createObjectURL(file) : pendingImg!.url;
-    if (!retryPayload) {
+    // Close preview immediately (both direct send and Force send from modal) and
+    // show optimistic local image with upload spinner.
+    const closingModal = !retryPayload || !!retryPayload.fromModal;
+    const localBlobUrl =
+      closingModal && pendingImg?.file === file ? pendingImg.url : URL.createObjectURL(file);
+    if (closingModal) {
       setPendingImg(null);
       setImgCaption("");
     }
@@ -1782,7 +1823,7 @@ export function Inbox() {
       phone,
       msg: optimistic,
       localBlobUrl,
-      retry: () => void confirmSendImage(true, { phone, file, caption }),
+      retry: () => void confirmSendImage(true, { phone, file, caption, fromModal: false }),
     });
 
     try {
@@ -2308,7 +2349,7 @@ export function Inbox() {
 
               <Composer
                 draft={draft}
-                onDraft={setDraft}
+                onDraft={updateDraft}
                 onSend={() => sendText()}
                 sending={sending}
                 blocked={blocked}
@@ -2640,6 +2681,7 @@ export function Inbox() {
         onOpenChange={setNotifyOpen}
         notify={notify}
         onToggleNotify={notify ? disableNotify : enableNotify}
+        onCurrentDeviceRevoked={() => setNotify(false)}
         soundOn={soundOn}
         onToggleSound={toggleSound}
       />

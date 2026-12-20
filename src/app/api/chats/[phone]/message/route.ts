@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/server/db/mongo";
 import { isAuthed } from "@/server/auth/session";
 import { publicIdFromUrl, destroyImage } from "@/server/media/cloudinary";
+import { rebuildChat } from "@/server/inbox/chat-rollup";
 
 // Deletes one or more messages from the inbox log (?id=a or ?id=a,b,c).
 // WhatsApp itself has no delete API — the customer keeps their copy.
@@ -27,6 +28,9 @@ export async function DELETE(req: Request, ctx: { params: Promise<{ phone: strin
 
   const r = await chats.deleteMany({ _id: { $in: objectIds }, phone });
   if (r.deletedCount === 0) return NextResponse.json({ error: "not found" }, { status: 404 });
+
+  // Refresh the per-chat rollup so the sidebar immediately reflects the new latest message/count.
+  await rebuildChat(phone).catch(() => {});
 
   // Best-effort Cloudinary cleanup (after the DB delete, never blocks it).
   const urls = [

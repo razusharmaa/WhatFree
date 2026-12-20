@@ -57,6 +57,7 @@ export function NotificationCenterDialog({
   onOpenChange,
   notify,
   onToggleNotify,
+  onCurrentDeviceRevoked,
   soundOn,
   onToggleSound,
 }: {
@@ -64,6 +65,7 @@ export function NotificationCenterDialog({
   onOpenChange: (open: boolean) => void;
   notify: boolean;
   onToggleNotify: () => Promise<void> | void;
+  onCurrentDeviceRevoked?: () => void;
   soundOn: boolean;
   onToggleSound: () => void;
 }) {
@@ -160,6 +162,7 @@ export function NotificationCenterDialog({
 
   const removeDevice = async (endpoint: string) => {
     if (await revokePushDevice(endpoint)) {
+      if (myEndpoint && endpoint === myEndpoint) onCurrentDeviceRevoked?.();
       toast.success("Device removed");
       await refetch();
     } else {

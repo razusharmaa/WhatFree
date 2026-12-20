@@ -12,10 +12,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
   const limited = await limitOr429(req, "send", 40, 60_000); // 40 sends / minute / IP
   if (limited) return limited;
 
-  const { phone } = await ctx.params;
-  if (phone.replace(/[^\d]/g, "").length < 8)
-    return NextResponse.json({ error: "invalid number" }, { status: 400 });
-  const { text, replyToWamid, replyPreview } = (await req.json()) as {
+  const { phone: rawPhone } = await ctx.params;
+  const phone = rawPhone.replace(/[^\d]/g, "");
+  if (phone.length < 8) return NextResponse.json({ error: "invalid number" }, { status: 400 });
+  const { text, replyToWamid, replyPreview } = (await req.json().catch(() => ({}))) as {
     text?: string;
     replyToWamid?: string;
     replyPreview?: string;
@@ -35,11 +35,20 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
   if (replyToWamid) payload.context = { message_id: replyToWamid };
 
   const { token, graphUrl } = await getWaCreds();
-  const res = await fetch(graphUrl, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
+  let res: Response;
+  try {
+    res = await fetch(graphUrl, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(25_000),
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Could not reach WhatsApp Cloud API — please retry." },
+      { status: 502 },
+    );
+  }
   const data = await res.json().catch(() => ({}));
 
   if (!res.ok) {

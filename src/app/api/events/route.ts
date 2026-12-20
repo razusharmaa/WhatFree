@@ -3,6 +3,7 @@
 // with a lightweight indexed Mongo cursor (1.5s fallback across serverless
 // instances — shortcut: upgrade to Mongo Change Streams or Redis pub/sub if
 // you ever need sub-second delivery across hundreds of serverless instances).
+import { ObjectId } from "mongodb";
 import { getDb } from "@/server/db/mongo";
 import { isAuthed } from "@/server/auth/session";
 import { subscribeInboundEvents, type InboundEvent } from "@/server/notifications/notify";
@@ -25,8 +26,24 @@ export async function GET(req: Request) {
 
   const sp = new URL(req.url).searchParams;
   const sinceParam = sp.get("since") || "";
-  let cursor =
-    sinceParam && !Number.isNaN(Date.parse(sinceParam)) ? sinceParam : new Date().toISOString();
+  const lastEventId = (req.headers.get("last-event-id") || "").trim();
+  // On browser EventSource auto-reconnects (every 50s), resume from the last
+  // delivered Mongo ObjectId timestamp (with a 6s overlap floor; client dedupes
+  // by id) so messages arriving during the reconnect gap are never missed.
+  let cursor: string;
+  if (sinceParam && !Number.isNaN(Date.parse(sinceParam))) {
+    cursor = sinceParam;
+  } else if (lastEventId) {
+    const floorMs = Date.now() - 6000;
+    const objMs = ObjectId.isValid(lastEventId)
+      ? new ObjectId(lastEventId).getTimestamp().getTime()
+      : floorMs;
+    // Clamp to last 60s so a very old browser tab never replays hours of history.
+    const clampedMs = Math.max(Date.now() - 60_000, Math.min(objMs, floorMs));
+    cursor = new Date(clampedMs).toISOString();
+  } else {
+    cursor = new Date().toISOString();
+  }
 
   const encoder = new TextEncoder();
   let cleanup: (() => void) | null = null;

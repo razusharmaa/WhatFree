@@ -16,10 +16,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
   if (!(await isAuthed())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const limited = await limitOr429(req, "send", 40, 60_000);
   if (limited) return limited;
-  const { phone } = await ctx.params;
-  if (phone.replace(/[^\d]/g, "").length < 8)
-    return NextResponse.json({ error: "invalid number" }, { status: 400 });
-  const { templateId } = (await req.json()) as { templateId?: string };
+  const { phone: rawPhone } = await ctx.params;
+  const phone = rawPhone.replace(/[^\d]/g, "");
+  if (phone.length < 8) return NextResponse.json({ error: "invalid number" }, { status: 400 });
+  const { templateId } = (await req.json().catch(() => ({}))) as { templateId?: string };
   if (!templateId || !ObjectId.isValid(templateId))
     return NextResponse.json({ error: "invalid template" }, { status: 400 });
 

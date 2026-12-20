@@ -130,16 +130,18 @@ export async function sendTelegramAlert(
   if (!token || !target) {
     return { channel: "telegram", ok: false, error: "Bot token and chat ID are required" };
   }
+  // Telegram bot tokens carry a literal colon (`<bot_id>:<secret>`). Percent-encoding
+  // it breaks Telegram's `/bot<token>/sendMessage` route, so validate strictly and keep `:`.
+  if (!/^\d+:[A-Za-z0-9_-]{20,}$/.test(token)) {
+    return { channel: "telegram", ok: false, error: "Invalid Telegram bot token format" };
+  }
   try {
-    const res = await fetch(
-      `https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(buildTelegramPayload(target, event)),
-        signal: AbortSignal.timeout(CHANNEL_TIMEOUT_MS),
-      },
-    );
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(buildTelegramPayload(target, event)),
+      signal: AbortSignal.timeout(CHANNEL_TIMEOUT_MS),
+    });
     const d = (await res.json().catch(() => ({}))) as { ok?: boolean; description?: string };
     if (!res.ok || d?.ok === false) {
       return {

@@ -20,9 +20,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
   const limited = await limitOr429(req, "send", 40, 60_000);
   if (limited) return limited;
 
-  const { phone } = await ctx.params;
-  if (phone.replace(/[^\d]/g, "").length < 8)
-    return NextResponse.json({ error: "invalid number" }, { status: 400 });
+  const { phone: rawPhone } = await ctx.params;
+  const phone = rawPhone.replace(/[^\d]/g, "");
+  if (phone.length < 8) return NextResponse.json({ error: "invalid number" }, { status: 400 });
 
   const form = await req.formData();
   const file = form.get("file");
@@ -39,17 +39,26 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
     return NextResponse.json({ error: "Pick an audio file" }, { status: 400 });
   }
 
-  const { token, phoneId } = await getWaCreds();
+  const { token, phoneId, graphUrl } = await getWaCreds();
 
   // 1. Upload the bytes to Meta — WhatsApp becomes the file host.
   const up = new FormData();
   up.append("messaging_product", "whatsapp");
   up.append("file", file, file.name);
-  const upRes = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/media`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}` },
-    body: up,
-  });
+  let upRes: Response;
+  try {
+    upRes = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/media`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: up,
+      signal: AbortSignal.timeout(45_000),
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "File upload to WhatsApp timed out — please retry." },
+      { status: 502 },
+    );
+  }
   const upData = await upRes.json().catch(() => ({}));
   if (!upRes.ok || !upData?.id) {
     return NextResponse.json(
@@ -69,12 +78,20 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
           type: "document",
           document: { id: mediaId, filename: file.name },
         };
-  const { graphUrl } = await getWaCreds();
-  const waRes = await fetch(graphUrl, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
+  let waRes: Response;
+  try {
+    waRes = await fetch(graphUrl, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(25_000),
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Could not reach WhatsApp Cloud API — please retry." },
+      { status: 502 },
+    );
+  }
   const data = await waRes.json().catch(() => ({}));
   if (!waRes.ok) {
     const code = data?.error?.code;

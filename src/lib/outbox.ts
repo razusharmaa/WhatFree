@@ -52,6 +52,34 @@ export function createOptimisticMsg(
   };
 }
 
+const FUZZY_MATCH_WINDOW_MS = 15_000;
+
+/**
+ * 1-to-1 match an in-flight optimistic outbox item against a server message that
+ * landed during an overlapping poll before POST /send returned `serverId`/`wamid`.
+ */
+function findFuzzyServerMatch(
+  item: OutboxItem,
+  serverMsgs: readonly Msg[],
+  claimedServerIds: Set<string>,
+): Msg | null {
+  if (item.msg.status === "failed") return null;
+  const itemMs = Date.parse(item.msg.createdAt);
+  if (!Number.isFinite(itemMs)) return null;
+  for (const s of serverMsgs) {
+    if (claimedServerIds.has(s.id)) continue;
+    if (s.direction !== "out" || s.by !== "admin") continue;
+    if (s.type !== item.msg.type) continue;
+    if (s.text !== item.msg.text) continue;
+    if (item.msg.type === "document" && s.filename !== item.msg.filename) continue;
+    const sMs = Date.parse(s.createdAt);
+    if (Number.isFinite(sMs) && Math.abs(sMs - itemMs) <= FUZZY_MATCH_WINDOW_MS) {
+      return s;
+    }
+  }
+  return null;
+}
+
 /**
  * Merge server-fetched messages with any still-pending / failed / recently-sent
  * optimistic outbox items for the same chat without duplicates.
@@ -60,12 +88,27 @@ export function mergeWithOutbox(serverMsgs: readonly Msg[], items: readonly Outb
   if (!items || items.length === 0) return [...serverMsgs];
   const serverIds = new Set(serverMsgs.map((m) => m.id));
   const serverWamids = new Set(serverMsgs.map((m) => m.wamid).filter(Boolean));
+  const claimedServerIds = new Set<string>();
+
+  // Reserve exact matches first so fuzzy matching never steals an already-matched row.
+  for (const it of items) {
+    if (it.serverId && serverIds.has(it.serverId)) claimedServerIds.add(it.serverId);
+    if (it.msg.wamid && serverWamids.has(it.msg.wamid)) {
+      const m = serverMsgs.find((s) => s.wamid === it.msg.wamid);
+      if (m) claimedServerIds.add(m.id);
+    }
+  }
 
   const extra: Msg[] = [];
   for (const it of items) {
     if (it.serverId && serverIds.has(it.serverId)) continue;
     if (it.msg.wamid && serverWamids.has(it.msg.wamid)) continue;
     if (serverIds.has(it.msg.id)) continue;
+    const fuzzy = !it.serverId ? findFuzzyServerMatch(it, serverMsgs, claimedServerIds) : null;
+    if (fuzzy) {
+      claimedServerIds.add(fuzzy.id);
+      continue;
+    }
     extra.push(it.msg);
   }
   if (extra.length === 0) return [...serverMsgs];
@@ -76,20 +119,37 @@ export function mergeWithOutbox(serverMsgs: readonly Msg[], items: readonly Outb
 export function pruneReconciledOutbox(
   items: readonly OutboxItem[],
   serverMsgs: readonly Msg[],
-): { remaining: OutboxItem[]; pruned: OutboxItem[] } {
-  if (items.length === 0) return { remaining: [], pruned: [] };
+): { remaining: OutboxItem[]; pruned: OutboxItem[]; matchedServerIds: string[] } {
+  if (items.length === 0) return { remaining: [], pruned: [], matchedServerIds: [] };
   const serverIds = new Set(serverMsgs.map((m) => m.id));
   const serverWamids = new Set(serverMsgs.map((m) => m.wamid).filter(Boolean));
+  const claimedServerIds = new Set<string>();
   const remaining: OutboxItem[] = [];
   const pruned: OutboxItem[] = [];
+  const matchedServerIds: string[] = [];
+
   for (const it of items) {
-    const matched =
-      (it.serverId && serverIds.has(it.serverId)) ||
-      (it.msg.wamid && serverWamids.has(it.msg.wamid));
-    if (matched) pruned.push(it);
-    else remaining.push(it);
+    if (it.serverId && serverIds.has(it.serverId)) {
+      claimedServerIds.add(it.serverId);
+      matchedServerIds.push(it.serverId);
+      pruned.push(it);
+      continue;
+    }
+    if (it.msg.wamid && serverWamids.has(it.msg.wamid)) {
+      const m = serverMsgs.find((s) => s.wamid === it.msg.wamid);
+      if (m) {
+        claimedServerIds.add(m.id);
+        matchedServerIds.push(m.id);
+      }
+      pruned.push(it);
+      continue;
+    }
+    // Only fuzzy-prune items already confirmed by serverId-less responses? No: if
+    // still "sending" and matched in serverMsgs, let mergeWithOutbox hide it while
+    // keeping it until the POST response confirms so failures still surface.
+    remaining.push(it);
   }
-  return { remaining, pruned };
+  return { remaining, pruned, matchedServerIds };
 }
 
 /**

@@ -11,9 +11,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
   const limited = await limitOr429(req, "send", 40, 60_000);
   if (limited) return limited;
 
-  const { phone } = await ctx.params;
-  if (phone.replace(/[^\d]/g, "").length < 8)
-    return NextResponse.json({ error: "invalid number" }, { status: 400 });
+  const { phone: rawPhone } = await ctx.params;
+  const phone = rawPhone.replace(/[^\d]/g, "");
+  if (phone.length < 8) return NextResponse.json({ error: "invalid number" }, { status: 400 });
   const form = await req.formData();
   const file = form.get("file");
   const caption = String(form.get("caption") || "");
@@ -25,19 +25,36 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
     return NextResponse.json({ error: "image too large (max 5MB)" }, { status: 400 });
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  const url = await uploadImage(buffer, "whatsapp-outbound");
+  let url: string;
+  try {
+    url = await uploadImage(buffer, "whatsapp-outbound");
+  } catch {
+    return NextResponse.json(
+      { error: "Image upload failed — check Cloudinary settings and retry." },
+      { status: 502 },
+    );
+  }
 
   const { token, graphUrl } = await getWaCreds();
-  const waRes = await fetch(graphUrl, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      messaging_product: "whatsapp",
-      to: phone,
-      type: "image",
-      image: { link: url, caption: caption || undefined },
-    }),
-  });
+  let waRes: Response;
+  try {
+    waRes = await fetch(graphUrl, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        to: phone,
+        type: "image",
+        image: { link: url, caption: caption || undefined },
+      }),
+      signal: AbortSignal.timeout(25_000),
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Could not reach WhatsApp Cloud API — please retry." },
+      { status: 502 },
+    );
+  }
   const data = await waRes.json().catch(() => ({}));
   if (!waRes.ok) {
     const code = data?.error?.code;

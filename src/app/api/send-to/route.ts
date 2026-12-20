@@ -39,11 +39,20 @@ export async function POST(req: Request) {
       };
 
   const { token, graphUrl } = await getWaCreds();
-  const res = await fetch(graphUrl, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
+  let res: Response;
+  try {
+    res = await fetch(graphUrl, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(25_000),
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Could not reach WhatsApp Cloud API — please retry." },
+      { status: 502 },
+    );
+  }
   const data = await res.json().catch(() => ({}));
 
   if (!res.ok) {

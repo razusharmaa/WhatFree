@@ -91,6 +91,27 @@ describe("optimistic outbox reconciliation", () => {
     expect(remaining.map((r) => r.clientId)).toEqual(["local-b"]);
   });
 
+  it("deduplicates an in-flight sending item against a server row from an overlapping poll (1-to-1)", () => {
+    const server = [makeServerMsg("srv-50", "ok", "2026-12-19T10:10:01.000Z", "wamid-50")];
+    const items: OutboxItem[] = [
+      {
+        clientId: "local-50",
+        phone: "9779800000000",
+        // serverId not yet received because POST /send response hasn't returned yet
+        msg: createOptimisticMsg({ text: "ok", createdAt: "2026-12-19T10:10:00.000Z" }, "local-50"),
+      },
+      {
+        clientId: "local-51",
+        phone: "9779800000000",
+        // A second intentional identical "ok" should NOT be hidden by the same server row
+        msg: createOptimisticMsg({ text: "ok", createdAt: "2026-12-19T10:10:02.000Z" }, "local-51"),
+      },
+    ];
+
+    const merged = mergeWithOutbox(server, items);
+    expect(merged.map((m) => m.id)).toEqual(["srv-50", "local-51"]);
+  });
+
   it("bumps the replied chat to the top of the sidebar immediately", () => {
     const mkChat = (phone: string, lastText: string): Chat => ({
       phone,
@@ -107,11 +128,10 @@ describe("optimistic outbox reconciliation", () => {
       labels: [],
     });
 
-    const next = bumpChatPreview(
-      [mkChat("111", "First"), mkChat("222", "Second")],
-      "222",
-      { lastText: "Replying now", lastAt: "2026-12-19T10:00:00.000Z" },
-    );
+    const next = bumpChatPreview([mkChat("111", "First"), mkChat("222", "Second")], "222", {
+      lastText: "Replying now",
+      lastAt: "2026-12-19T10:00:00.000Z",
+    });
     expect(next.map((c) => c.phone)).toEqual(["222", "111"]);
     expect(next[0].lastText).toBe("Replying now");
     expect(next[0].lastBy).toBe("admin");
