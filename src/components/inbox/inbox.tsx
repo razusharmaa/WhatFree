@@ -6,11 +6,7 @@ import { useThemeMode } from "@/lib/theme";
 import { toast } from "sonner";
 import { Ban, Settings2, ArrowRight, AlertTriangle, ExternalLink } from "lucide-react";
 import { loadChatsCache, saveChatsCache, loadMsgsCache, saveMsgsCache } from "@/lib/chat-cache";
-import {
-  buildWhatsAppBusinessUrl,
-  evaluateWhatsAppChargeRisk,
-  type SendKind,
-} from "@/lib/wa-pricing";
+import { openWhatsAppBusiness, evaluateWhatsAppChargeRisk, type SendKind } from "@/lib/wa-pricing";
 import {
   bumpChatPreview,
   createOptimisticMsg,
@@ -2314,14 +2310,13 @@ export function Inbox() {
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
                     <span>{activeChargeRisk.summary}</span>
                   </span>
-                  <a
-                    href={buildWhatsAppBusinessUrl(active || "", draft)}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <button
+                    type="button"
+                    onClick={() => openWhatsAppBusiness(active || "", draft)}
                     className="inline-flex items-center gap-1 font-semibold text-[#008069] hover:underline dark:text-[#25d366]"
                   >
                     Open in WhatsApp Business (Free) <ExternalLink className="h-3 w-3" />
-                  </a>
+                  </button>
                 </div>
               )}
 

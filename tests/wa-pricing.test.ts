@@ -108,11 +108,26 @@ describe("evaluateWhatsAppChargeRisk — WhatsApp Cloud API pricing rules", () =
 });
 
 describe("WhatsApp Business free link & helpers", () => {
-  it("builds a clean wa.me link with normalized digits and encoded draft", () => {
-    expect(buildWhatsAppBusinessUrl("+977 98-1234-5678", "Hello & welcome!")).toBe(
+  it("builds desktop wa.me, Android WhatsApp Business APK intent (com.whatsapp.w4b), and iOS whatsapp-smb links", () => {
+    expect(buildWhatsAppBusinessUrl("+977 98-1234-5678", "Hello & welcome!", "")).toBe(
       "https://wa.me/9779812345678?text=Hello%20%26%20welcome!",
     );
-    expect(buildWhatsAppBusinessUrl("9779812345678")).toBe("https://wa.me/9779812345678");
+    expect(buildWhatsAppBusinessUrl("9779812345678", undefined, "")).toBe(
+      "https://wa.me/9779812345678",
+    );
+
+    const androidUa =
+      "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36";
+    const androidUrl = buildWhatsAppBusinessUrl("+977 98-1234-5678", "Hi there", androidUa);
+    expect(androidUrl).toBe(
+      "intent://send?phone=9779812345678&text=Hi%20there#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=https%3A%2F%2Fwa.me%2F9779812345678%3Ftext%3DHi%2520there;end",
+    );
+
+    const iosUa =
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1";
+    expect(buildWhatsAppBusinessUrl("9779812345678", "Hi there", iosUa)).toBe(
+      "whatsapp-smb://send?phone=9779812345678&text=Hi%20there",
+    );
   });
 
   it("picks the newest ISO timestamp regardless of array order", () => {

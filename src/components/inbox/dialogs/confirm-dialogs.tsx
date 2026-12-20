@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, ExternalLink, LogOut, Send, Trash2 } from "lucide-react";
-import { buildWhatsAppBusinessUrl, type ChargeRisk } from "@/lib/wa-pricing";
+import { openWhatsAppBusiness, type ChargeRisk } from "@/lib/wa-pricing";
 
 /** A reusable confirm prompt. Open when `state` is set; the shell owns that state. */
 export function ConfirmDialog({
@@ -76,7 +76,7 @@ export function ChargeWarningDialog({
   state: ChargeWarningState | null;
   onOpenChange: (open: boolean) => void;
 }) {
-  const waUrl = state?.phone ? buildWhatsAppBusinessUrl(state.phone, state.prefillText) : "";
+  const canOpenBusiness = !!state?.phone;
   return (
     <Dialog open={!!state} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
@@ -97,12 +97,12 @@ export function ChargeWarningDialog({
         )}
 
         <div className="flex flex-col gap-2 pt-1">
-          {waUrl && (
+          {canOpenBusiness && state?.phone && (
             <Button
               type="button"
               className="w-full gap-1.5 bg-[#00a884] text-white hover:bg-[#008f72]"
               onClick={() => {
-                window.open(waUrl, "_blank", "noopener,noreferrer");
+                openWhatsAppBusiness(state.phone!, state.prefillText);
                 onOpenChange(false);
               }}
             >

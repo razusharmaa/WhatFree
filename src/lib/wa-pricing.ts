@@ -61,12 +61,52 @@ export function formatElapsedHours(hours: number): string {
   return `${days} day${days === 1 ? "" : "s"}`;
 }
 
-/** Build a free wa.me deep link that opens WhatsApp / WhatsApp Business with the draft prefilled. */
-export function buildWhatsAppBusinessUrl(phone: string, text?: string): string {
+/**
+ * Build a free deep link that opens **WhatsApp Business** specifically:
+ *   - Android: `intent://send?...#Intent;scheme=whatsapp;package=com.whatsapp.w4b;...`
+ *     (targets the WhatsApp Business APK directly instead of standard WhatsApp,
+ *     with `S.browser_fallback_url` back to `wa.me` if Business isn't installed).
+ *   - iOS: `whatsapp-smb://send?...` (WhatsApp Business app scheme on iPhone/iPad).
+ *   - Desktop / fallback: `https://wa.me/<digits>?text=...`.
+ */
+export function buildWhatsAppBusinessUrl(phone: string, text?: string, userAgent?: string): string {
   const digits = String(phone || "").replace(/[^\d]/g, "");
-  const cleanText = String(text || "").trim();
-  const base = digits ? `https://wa.me/${digits}` : "https://wa.me/";
-  return cleanText ? `${base}?text=${encodeURIComponent(cleanText.slice(0, 2000))}` : base;
+  const cleanText = String(text || "")
+    .trim()
+    .slice(0, 2000);
+  const encodedText = cleanText ? encodeURIComponent(cleanText) : "";
+  const webBase = digits ? `https://wa.me/${digits}` : "https://wa.me/";
+  const webUrl = encodedText ? `${webBase}?text=${encodedText}` : webBase;
+
+  const ua = userAgent ?? (typeof navigator !== "undefined" ? navigator.userAgent : "");
+  const params = [
+    ...(digits ? [`phone=${digits}`] : []),
+    ...(encodedText ? [`text=${encodedText}`] : []),
+  ].join("&");
+  const query = params ? `?${params}` : "";
+
+  if (/Android/i.test(ua)) {
+    return `intent://send${query}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=${encodeURIComponent(webUrl)};end`;
+  }
+  if (/iPhone|iPad|iPod/i.test(ua)) {
+    return `whatsapp-smb://send${query}`;
+  }
+  return webUrl;
+}
+
+/**
+ * Open the chat directly in the WhatsApp Business app inside a user tap/click.
+ * Uses direct navigation (`window.location.href`) for `intent://` / `whatsapp-smb://`
+ * because mobile Chrome/Safari block or leave blank tabs on `window.open("_blank")`.
+ */
+export function openWhatsAppBusiness(phone: string, text?: string): void {
+  if (typeof window === "undefined") return;
+  const url = buildWhatsAppBusinessUrl(phone, text);
+  if (/^(intent|whatsapp-smb):/i.test(url)) {
+    window.location.href = url;
+  } else {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
 }
 
 /** Pick the newest ISO timestamp from an array of inbound timestamps (order-independent). */
