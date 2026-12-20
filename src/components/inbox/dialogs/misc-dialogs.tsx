@@ -353,7 +353,7 @@ export function ImageConfirmDialog({
   onCancel,
   onSend,
 }: {
-  pending: { file: File; url: string } | null;
+  pending: { file?: File; url: string; templateId?: string } | null;
   caption: string;
   onCaption: (v: string) => void;
   sending: boolean;
@@ -380,14 +380,19 @@ export function ImageConfirmDialog({
             className="max-h-72 w-full rounded-lg bg-black/5 object-contain"
           />
         )}
-        <Input
-          placeholder="Add a caption (optional)…"
+        <textarea
+          autoFocus
+          rows={3}
+          placeholder="Add or edit caption (optional)…"
           value={caption}
           onChange={(e) => onCaption(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") onSend();
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !e.repeat) {
+              e.preventDefault();
+              onSend();
+            }
           }}
-          className="rounded-xl"
+          className="w-full resize-none rounded-xl border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[#00a884]"
         />
         <DialogFooter>
           <Button variant="outline" onClick={onCancel} disabled={sending}>

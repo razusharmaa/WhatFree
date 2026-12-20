@@ -28,6 +28,7 @@ import {
   X,
   Loader2,
   Send,
+  CornerDownLeft,
   StickyNote,
   Plus,
   FileText,
@@ -236,13 +237,24 @@ export function Composer({
         <div className="wa-slide-up absolute bottom-full left-2 right-2 mb-2 overflow-hidden rounded-2xl border border-black/5 bg-white shadow-[0_12px_40px_rgba(0,0,0,0.18)] sm:left-3 sm:right-auto sm:w-[420px] dark:border-white/10 dark:bg-[#233138]">
           <p className="flex items-center gap-1.5 border-b border-black/5 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground dark:border-white/8">
             <Zap className="h-3 w-3 text-[#00a884]" /> Templates
-            <span className="ml-auto font-normal normal-case tracking-normal">tap to send</span>
+            <span className="ml-auto font-normal normal-case tracking-normal">tap to insert</span>
           </p>
           <div className="max-h-[300px] overflow-y-auto p-1.5">
             {slashMatches.map((t) => (
               <button
                 key={t.id}
-                onClick={() => onPickTemplate(t)}
+                type="button"
+                onClick={() => {
+                  onPickTemplate(t);
+                  if (t.type !== "image" || !t.imageUrl) {
+                    requestAnimationFrame(() => {
+                      const ta = taRef.current;
+                      if (!ta) return;
+                      ta.focus();
+                      ta.setSelectionRange(ta.value.length, ta.value.length);
+                    });
+                  }
+                }}
                 className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-black/4 active:bg-black/8 dark:hover:bg-white/6 dark:active:bg-white/10"
               >
                 {t.type === "image" && t.imageUrl ? (
@@ -271,7 +283,7 @@ export function Composer({
                     </span>
                   )}
                 </span>
-                <Send className="h-4 w-4 shrink-0 text-muted-foreground/40" />
+                <CornerDownLeft className="h-4 w-4 shrink-0 text-muted-foreground/40" />
               </button>
             ))}
           </div>

@@ -19,7 +19,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
   const { phone: rawPhone } = await ctx.params;
   const phone = rawPhone.replace(/[^\d]/g, "");
   if (phone.length < 8) return NextResponse.json({ error: "invalid number" }, { status: 400 });
-  const { templateId } = (await req.json().catch(() => ({}))) as { templateId?: string };
+  const { templateId, text } = (await req.json().catch(() => ({}))) as {
+    templateId?: string;
+    text?: string;
+  };
   if (!templateId || !ObjectId.isValid(templateId))
     return NextResponse.json({ error: "invalid template" }, { status: 400 });
 
@@ -29,10 +32,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ phone: string 
     .findOne({ _id: new ObjectId(templateId) })) as unknown as SavedTemplate | null;
   if (!tpl) return NextResponse.json({ error: "template not found" }, { status: 404 });
 
-  const r = await sendTemplateMessage(phone, tpl);
+  // Allow the agent to customize the caption/text before sending (WhatsApp Business style).
+  const effectiveTpl: SavedTemplate =
+    typeof text === "string" ? { ...tpl, text: text.trim().slice(0, 4000) } : tpl;
+
+  const r = await sendTemplateMessage(phone, effectiveTpl);
   if (!r.ok) return NextResponse.json({ error: r.error }, { status: 502 });
 
-  const logged = await logTemplateSend(phone, tpl, r.wamid, true, "admin");
+  const logged = await logTemplateSend(phone, effectiveTpl, r.wamid, true, "admin");
   return NextResponse.json({
     ok: true,
     id: logged.id,

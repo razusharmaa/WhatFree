@@ -189,8 +189,9 @@ export function Inbox() {
   }, []);
   const [blocked, setBlocked] = React.useState(false);
   const [pendingImg, setPendingImg] = React.useState<{
-    file: File;
+    file?: File;
     url: string;
+    templateId?: string;
   } | null>(null);
   const [imgCaption, setImgCaption] = React.useState("");
   const [templates, setTemplates] = React.useState<Tpl[]>([]);
@@ -1722,59 +1723,25 @@ export function Inbox() {
     } else toast.error(d.error || "Send failed");
   };
 
-  const sendTemplate = async (
-    t: Tpl,
-    force = false,
-    targetPhoneArg?: string,
-    stripSlash = true,
-  ) => {
-    const phone = targetPhoneArg || active;
-    if (!phone) return;
-    if (
-      !force &&
-      !guardCharge(
-        { kind: "freeform", phone, prefillText: t.text, actionLabel: "Force send" },
-        () => void sendTemplate(t, true, phone, true),
-      )
-    ) {
+  // WhatsApp Business-style "/" quick-reply insertion: never auto-sends.
+  // Text templates replace the "/shortcut" token in the composer so the agent
+  // can customize names/prices before sending; image templates open the preview
+  // modal with an editable caption prefilled.
+  const insertTemplate = (t: Tpl) => {
+    if (t.type === "image" && t.imageUrl) {
+      updateDraft((d) => d.replace(/(?:^|\s)\/[^/\s]*$/, "").trimEnd());
+      setImgCaption(t.text || "");
+      setPendingImg({ url: t.imageUrl, templateId: t.id });
       return;
     }
-    // Strip only the trailing "/query" token right away so the input feels instant.
-    if (stripSlash && phone === activeRef.current) {
-      updateDraft((d) => d.replace(/(?:^|\s)\/[^/\s]*$/, "").trimEnd());
-    }
-
-    const clientId = nextClientId();
-    const optimistic = createOptimisticMsg(
-      {
-        type: t.type === "image" ? "image" : "text",
-        imageUrl: t.type === "image" ? t.imageUrl : "",
-        text: t.text || (t.type === "image" ? "📷 " + t.title : ""),
-      },
-      clientId,
+    const body = t.text || "";
+    updateDraft((d) =>
+      /(?:^|\s)\/[^/\s]*$/.test(d)
+        ? d.replace(/(^|\s)\/[^/\s]*$/, (_, lead: string) => `${lead}${body}`)
+        : d
+          ? `${d} ${body}`
+          : body,
     );
-    enqueueOutbox(phone, {
-      clientId,
-      phone,
-      msg: optimistic,
-      retry: () => void sendTemplate(t, true, phone, false),
-    });
-
-    try {
-      const res = await fetch(`/api/chats/${encodeURIComponent(phone)}/send-template`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ templateId: t.id }),
-      });
-      const d = await res.json().catch(() => ({}));
-      if (res.ok) {
-        markOutboxSent(phone, clientId, { id: d.id, wamid: d.wamid, createdAt: d.createdAt });
-      } else {
-        markOutboxFailed(phone, clientId, d.error || "Send failed");
-      }
-    } catch {
-      markOutboxFailed(phone, clientId, "Network error — tap Retry");
-    }
   };
 
   const pickImage = (file: File) => {
@@ -1783,27 +1750,48 @@ export function Inbox() {
   };
   const confirmSendImage = async (
     force = false,
-    retryPayload?: { phone: string; file: File; caption: string; fromModal?: boolean },
+    retryPayload?: {
+      phone: string;
+      file?: File;
+      url?: string;
+      templateId?: string;
+      caption: string;
+      fromModal?: boolean;
+    },
   ) => {
     const phone = retryPayload?.phone || active;
-    const file = retryPayload?.file || pendingImg?.file;
+    const file = retryPayload ? retryPayload.file : pendingImg?.file;
+    const templateId = retryPayload ? retryPayload.templateId : pendingImg?.templateId;
+    const templateUrl = retryPayload ? retryPayload.url : pendingImg?.url;
     const caption = retryPayload ? retryPayload.caption : imgCaption.trim();
-    if (!phone || !file) return;
+    if (!phone || (!file && !templateId)) return;
     if (
       !force &&
       !guardCharge(
         { kind: "freeform", phone, prefillText: caption, actionLabel: "Force send" },
-        () => void confirmSendImage(true, { phone, file, caption, fromModal: true }),
+        () =>
+          void confirmSendImage(true, {
+            phone,
+            file,
+            url: templateUrl,
+            templateId,
+            caption,
+            fromModal: true,
+          }),
       )
     ) {
       return;
     }
 
     // Close preview immediately (both direct send and Force send from modal) and
-    // show optimistic local image with upload spinner.
+    // show optimistic image bubble with upload/send spinner.
     const closingModal = !retryPayload || !!retryPayload.fromModal;
-    const localBlobUrl =
-      closingModal && pendingImg?.file === file ? pendingImg.url : URL.createObjectURL(file);
+    const localBlobUrl = file
+      ? closingModal && pendingImg?.file === file
+        ? pendingImg.url
+        : URL.createObjectURL(file)
+      : undefined;
+    const previewUrl = localBlobUrl || templateUrl || "";
     if (closingModal) {
       setPendingImg(null);
       setImgCaption("");
@@ -1811,7 +1799,7 @@ export function Inbox() {
 
     const clientId = nextClientId();
     const optimistic = createOptimisticMsg(
-      { type: "image", imageUrl: localBlobUrl, text: caption || "📷 Photo" },
+      { type: "image", imageUrl: previewUrl, text: caption || "📷 Photo" },
       clientId,
     );
     enqueueOutbox(phone, {
@@ -1819,23 +1807,40 @@ export function Inbox() {
       phone,
       msg: optimistic,
       localBlobUrl,
-      retry: () => void confirmSendImage(true, { phone, file, caption, fromModal: false }),
+      retry: () =>
+        void confirmSendImage(true, {
+          phone,
+          file,
+          url: templateUrl,
+          templateId,
+          caption,
+          fromModal: false,
+        }),
     });
 
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("caption", caption);
-      const res = await fetch(`/api/chats/${encodeURIComponent(phone)}/send-image`, {
-        method: "POST",
-        body: fd,
-      });
+      let res: Response;
+      if (file) {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("caption", caption);
+        res = await fetch(`/api/chats/${encodeURIComponent(phone)}/send-image`, {
+          method: "POST",
+          body: fd,
+        });
+      } else {
+        res = await fetch(`/api/chats/${encodeURIComponent(phone)}/send-template`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ templateId, text: caption }),
+        });
+      }
       const d = await res.json().catch(() => ({}));
       if (res.ok) {
         markOutboxSent(phone, clientId, {
           id: d.id,
           wamid: d.wamid,
-          imageUrl: d.imageUrl,
+          imageUrl: d.imageUrl || templateUrl,
           createdAt: d.createdAt,
         });
       } else {
@@ -2359,7 +2364,7 @@ export function Inbox() {
                 onCancelReply={() => setReplyTo(null)}
                 slashActive={slashQuery !== null}
                 slashMatches={slashMatches}
-                onPickTemplate={(t) => sendTemplate(t)}
+                onPickTemplate={(t) => insertTemplate(t)}
                 onPickImage={pickImage}
                 onPickDocument={(f) => sendFile(f, "document")}
                 onPickAudio={(f) => sendFile(f, "audio")}
@@ -2387,7 +2392,7 @@ export function Inbox() {
         sending={sending}
         chatName={activeChat?.name || "+" + active}
         onCancel={() => {
-          if (pendingImg) URL.revokeObjectURL(pendingImg.url);
+          if (pendingImg?.url.startsWith("blob:")) URL.revokeObjectURL(pendingImg.url);
           setPendingImg(null);
         }}
         onSend={() => confirmSendImage()}
